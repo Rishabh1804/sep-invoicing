@@ -171,7 +171,7 @@ ${D.dmy}/
 2) ECHO
 EXTRA 20 HOURS
 ------WORK-----
-EVENING RING 260 NOS`, D.iso, 600);
+MORNING RING 260 NOS`, D.iso, 600);
     const day = r.days.find(x => x.d === D.iso)!;
     expect(r.issues.filter(i => i.startsWith('red:'))).toEqual([]);
     expect(r.issues.some(i => i.startsWith('amber:Bravo Munda is named twice'))).toBe(true);
@@ -180,7 +180,7 @@ EVENING RING 260 NOS`, D.iso, 600);
     // EXTRA6 is 6 hours on the 6 AM block; the night under the stock is read, out at 6 AM the next day, with its 20 hours.
     expect(day.extra).toContain('block|6|06:00|08:30|Bravo+Charlie');
     expect(day.extra.some(x => x.startsWith('block|20|20:00|06:00|Charlie+Echo'))).toBe(true);
-    // "EVENING RING 260 NOS" under the work is a note, never a slot heading.
+    // "MORNING RING 260 NOS" under the work is a note, never a slot heading.
     expect(r.lines[r.lines.length - 1]).toBe('note:');
   });
 

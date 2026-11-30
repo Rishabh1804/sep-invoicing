@@ -38,7 +38,8 @@ the last message of each kind the book holds). P253–P256.
 - **30 Nov 2026.** A pickling message read on its own takes **a line sent alone** just after it by the same hand ("For barrel",
   sorted *a line sent alone: the line of the pickling message just before it*), and leaves out **a load it lists with no client or no
   time that a later message of that hand lists whole** (`mcLaterSame`; Production's `prodPairLineAlone`, `prodPairResent`). A roll
-  that names no one and says *ALL OUT* reads *all out at 5 PM*, not *0 present*. "DD/MM/YY/ SUNDAY / ---CLOSE---" is sorted *a dated
+  that names no one and says *ALL OUT* reads *all out at 5 PM*, not *0 present* (the time written, or 5 PM where none is; never
+  where a name on it was not matched). Saved, it moves the out-time of the day's marks the in-time roll made, and makes none. "DD/MM/YY/ SUNDAY / ---CLOSE---" is sorted *a dated
   notice that the plant is off*. P289.
 - **The work written into a roll** (28 Nov 2026; `mcRollWork`) is read as Production reads a pasted roll, said on the roll's row
   (*Work: N loads, saved with the roll*) and saved with it; a load with a question leaves the work to its review, the roll saved, said

@@ -118,7 +118,8 @@ function mcReadRoll(rec, o) {
     var cov = 0, blocks = 0, bh = 0;
     (d.extra || []).forEach(function(x) { if (x.kind === 'block') { blocks++; bh += Number(x.hours) || 0; } else cov += Number(x.hours) || 0; });
     // "OUT TIME / 5:00 PM / ALL OUT" (30 Nov 2026): no one named, everyone out at that time. It had said "0 present".
-    var allOut = !c.P && !c.H && !c.A && d.restOut != null;
+    // Never where a name on the roll was not matched (a red line): that roll named someone, and "0 present" stands beside the question.
+    var allOut = !c.P && !c.H && !c.A && d.restOut != null && !o.red.length;
     var t = [attDayName(iso) + ' ' + stockShortDate(iso) + ': ' + (allOut ? 'all out at ' + relayClockLabel(d.restOut) : c.P + ' present' + (c.H ? ', ' + c.H + ' half day' : '') + (c.A ? ', ' + c.A + ' absent' : ''))];
     if (cov) t.push('EXTRA ' + formatNum(cov, cov % 1 ? 1 : 0) + ' h on the 8:30 shift');
     if (blocks) t.push(todoPlural(blocks, 'block') + ', ' + formatNum(bh, bh % 1 ? 1 : 0) + ' h');

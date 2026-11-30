@@ -595,5 +595,10 @@ BRIGHTNER NIGHT USE 2 LTR MORNING USE 2 LTR`)}).lines.map(function(l){ return [l
       expect(await ev(page, `parseStockMessage(${JSON.stringify('1) ACID 60 LTR\n' + w)}).lines.length`), w).toBe(1);
     }
     expect(await ev(page, `parseStockMessage(${JSON.stringify('1) BRIGHTNER 80 LTR\nSODA 5 KG\n2) ACID 40 LTR')}).lines.map(function(l) { return l.n; })`)).toEqual([1, 2]);
+    // A roll that says ALL OUT and names someone not on the roster is not "all out": the count stands beside the question.
+    const sum = await ev(page, `(function(){ var o = { red: [], amber: 0, what: [] }; mcReadRoll({ text: ${JSON.stringify(D.dmy + '/OUT TIME\n------5:00 PM------\n1) ZULU 7:00 PM\nALL OUT')}, sentOn: ${JSON.stringify(D.iso)}, sentAt: 540 }, o); return [o.red.length > 0, o.what.join(' | ')]; })()`) as any;
+    expect(sum[0]).toBe(true);
+    expect(sum[1]).toContain('0 present');
+    expect(sum[1]).not.toContain('all out');
   });
 });

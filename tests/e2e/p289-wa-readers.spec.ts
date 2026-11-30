@@ -521,7 +521,8 @@ BRIGHTNER NIGHT USE 2 LTR MORNING USE 2 LTR`)}).lines.map(function(l){ return [l
       return p.lines.map(function(l) { return [l.n, l.name, l.O, l.U, l.C]; }); })()`);
     expect(st).toEqual([[1, 'BRIGHTNER', null, null, 80], [2, 'ACID', 40, 5, 35], [3, 'SODA LIQUID', null, null, 25]]);
     expect(await ev(page, `parseStockMessage(${JSON.stringify('1) ACID 60 LTR\nUSE 20 LTR\nAVAILABLE 40 LTR')}).lines.length`)).toBe(1);
-    // A load after the pickling time with no client and nothing under it, sent again whole later: read once, from the later message.
+    // A load listed after an incoming block's pickling time, with nothing under it, arrived at the block's time and is waiting: the
+    // later message pickles it, once.
     // A line sent alone a minute after its pickling message is the line of its loads. A dash run of any length ends the part.
     const wa = (at: string, text: string) => `${D.dmy}, ${at} - Pickler: ${text}`;
     const chat = [
@@ -531,8 +532,9 @@ BRIGHTNER NIGHT USE 2 LTR MORNING USE 2 LTR`)}).lines.map(function(l){ return [l
       wa('3:21 pm', 'For barrel'),
     ].join('\n');
     const m = await read(page, chat);
-    expect(m[0].items.map(i => [i.kind, i.part, i.qty])).toEqual([['pickled', 'RING', 300], ['arrived', 'RING', 300]]);
-    expect(m[0].notes).toContain('Sent again at 1 PM with its time: read there, not here');
+    expect(m[0].items.map(i => [i.kind, i.part, i.qty, i.time])).toEqual([['pickled', 'RING', 300, '09:30'], ['arrived', 'RING', 300, '09:15'], ['arrived', 'HOOK (60X40X2)', 900, '09:15']]);
+    expect(m[0].items[2].codes).toContain('amber:waiting');
+    expect(m[1].items.map(i => [i.kind, i.part, i.qty, i.time])).toEqual([['pickled', 'HOOK (60X40X2)', 900, '10:00']]);
     expect(m[2].items.map(i => [i.clientId, i.part, i.qty, i.dest])).toEqual([[11, 'BOLT', 500, 'barrel'], [13, '4417-9102', 80, 'barrel']]);
     expect(m[2].items.every(i => i.codes.includes('amber:linenext'))).toBe(true);
     expect(m[3].notes).toEqual(['The line of the message above: Barrel']);
@@ -565,6 +567,11 @@ BRIGHTNER NIGHT USE 2 LTR MORNING USE 2 LTR`)}).lines.map(function(l){ return [l
     expect(twice[0].notes.filter(n => /^Sent again/.test(n)).length).toBe(1);
     const other = await read(page, [wa('9:40 am', 'NOVA CLAMPS\nRING--300 nos\nPICKLING TIME 9:30 AM\nPIN--40 nos'), wa('1:00 pm', `${D0.dmy}\nNOVA CLAMPS\nPIN--40 NOS\nPICKLING TIME 12:30 PM`)].join('\n'));
     expect(other[0].items.map(i => [i.part, i.date])).toEqual([['RING', D.iso], ['PIN', D.iso]]);
+    // A first copy whose time is written and not read is not "no time": both loads stand. A clock with AM or PM and no colon is read.
+    const unread = await parts([wa('9:40 am', 'NOVA CLAMPS\nPIN--40 nos\nPickling time 2530 pm'), wa('1:00 pm', 'NOVA CLAMPS\nPIN--40 NOS\nPICKLING TIME 12:30 PM')].join('\n'));
+    expect(unread.map(x => x.length)).toEqual([1, 1]);
+    const nocolon = await read(page, wa('3:10 pm', 'NOVA CLAMPS\nPIN--40 nos\nPickling time 245 pm'));
+    expect(nocolon[0].items.map(i => [i.part, i.time, i.codes.includes('amber:nocolon')])).toEqual([['PIN', '14:45', true]]);
     // A client written before the part with a long dash run is still the client.
     const lead = await read(page, wa('9:40 am', 'NOVA----PIN--40 nos\nPICKLING TIME 9:30 AM'));
     expect(lead[0].items.map(i => [i.clientId, i.part])).toEqual([[11, 'PIN']]);

@@ -84,6 +84,14 @@ function prodKind(text) {
    time with no AM/PM takes the reading closest before the moment it was posted. */
 function prodTimeOf(frag, sentAt) {
   var s = String(frag || '').replace(/\d{1,2}\/\d{1,2}\/\d{2,4}\/?/g, ' ');
+  // "Pickling time 230 pm" (30 Nov 2026's review): a clock of three or four digits with AM or PM and no colon is that clock, said
+  // amber. It had been left unread, and the load saved with no time.
+  var nc = /(^|[^\d:.;])(\d{1,2})([0-5]\d)(\s*(?:a\.?\s?m|p\.?\s?m)\b)/i.exec(s);
+  if (nc && +nc[2] >= 1 && +nc[2] <= 12 && !/\d/.test(s.slice(0, nc.index))) {
+    var r = prodTimeOf(s.slice(0, nc.index) + nc[1] + nc[2] + ':' + nc[3] + nc[4] + s.slice(nc.index + nc[0].length), sentAt);
+    if (r.min != null && !r.issue) r.issue = { tone: 'amber', code: 'nocolon', text: 'Written "' + (nc[2] + nc[3] + nc[4]).trim() + '" with no colon: read as ' + relayClockLabel(r.min) + '.' };
+    return r;
+  }
   var m = /(\d{1,3})\s*(?:[:.;]\s*(\d{1,2}))?\s*(a\.?\s?m\.?|p\.?\s?m\.?)?/i.exec(s);
   if (!m) return { min: null };
   var h = +m[1], mm = m[2] != null ? +m[2] : 0, ap = m[3] ? (/p/i.test(m[3]) ? 'pm' : 'am') : '';
@@ -300,7 +308,7 @@ function parsePickling(msg, ctx) {
   // A pickling time with nothing listed above it heads the loads under it (26 Nov 2026: "VAT 2 PICKLING TIME 4:10 PM / 52×64(20×5)
   // =150 NOS"; "NOVA PICKLING TIME 11:40 AM / 48×57…"): each takes it as its own time, until another time, an incoming block or a
   // line heading. Under a time that closed loads above it, the loads under it wait for the next time, as before.
-  var headT = null, headNote = null;
+  var headT = null, headNote = null, waitFrom = null;
   // A line that is only a figure and its unit ("1000 NOS"): the quantity of the load written above it, never a part.
   var bareQty = function(l) { var r = prodReadItem(l || '', null); return !r.part && r.qty != null; };
   // Sent after midnight with no date written, a load pickled in the evening is the evening before ("RING--240 nos /
@@ -331,6 +339,16 @@ function parsePickling(msg, ctx) {
   // time at all, so material that arrived at 8:45 read as arriving at no time once a second block followed.
   var flushOpen = function() {
     if (!pendingParts.length) return;
+    // Loads listed after an incoming block's pickling time, with no time of their own (30 Nov 2026; the same hand had written two
+    // so three days before, pickled the next morning by another hand at another count): arrived at the block's time and waiting,
+    // said amber. Read as pickled with no time, they were counted again when the message that pickles them came.
+    if (mode === 'pickled' && waitFrom) {
+      var own = pendingParts.filter(function(it) { return it.ownTime; }), wait = pendingParts.filter(function(it) { return !it.ownTime; });
+      if (own.length) { pendingParts = own; flush('pickled', null); }
+      wait.forEach(function(it) { it.issues.push({ tone: 'amber', code: 'waiting', text: 'Listed after its block’s pickling time, with none of its own: read as arrived' + (waitFrom.min != null ? ' at ' + relayClockLabel(waitFrom.min) : '') + ', not yet pickled.' }); });
+      pendingParts = wait; flush('arrived', waitFrom);
+      return;
+    }
     pendingParts.forEach(function(it) { if (!it.ownTime && (mode !== 'arrived' || !arrivedAt || arrivedAt.min == null)) it.issues.push({ tone: 'amber', code: 'notime', text: mode === 'arrived' ? 'Arrived: no time written.' : 'No pickling time written under it.' }); });
     flush(mode, mode === 'arrived' ? arrivedAt : null);
   };
@@ -353,7 +371,7 @@ function parsePickling(msg, ctx) {
     if (prodIsPowerLine(line)) { prodPowerStep(power, line, raw, n, date, msg.sentAt, items, notes); return; }
     if (prodIsIncomingLine(line)) {
       flushOpen();
-      headT = null; headNote = null;
+      headT = null; headNote = null; waitFrom = null;
       mode = 'arrived';
       var afterHead = line.replace(/^.*?(t\w*me|rime)/i, '');
       arrivedAt = prodTimeOf(afterHead, msg.sentAt);
@@ -448,11 +466,11 @@ function parsePickling(msg, ctx) {
         pendingParts.forEach(function(it) { it.rework = it.rework || re; });
         flush('pickled', t);
         arrived.forEach(function(it) { it.kind = 'arrived'; it.time = prodHhmm(arrivedAt && arrivedAt.min); if (arrivedAt && arrivedAt.issue) it.issues.push(arrivedAt.issue); items.push(it); });
-        mode = 'pickled';
+        mode = 'pickled'; waitFrom = arrivedAt || { min: null };
         above = 1;
       } else {
         if (re) pendingParts.forEach(function(it) { it.rework = true; });
-        headNote = null;
+        headNote = null; waitFrom = null;
         if (!above && !pushedAt) { headNote = { n: n, raw: raw, text: 'A pickling time with nothing listed above it', t: t, dest: blockDest || null }; notes.push(headNote); }
         flush('pickled', t);
       }
@@ -1377,7 +1395,10 @@ function prodDropResent(m, later) {
   var keep = [];
   (m.read.items || []).forEach(function(it) {
     var hit = null;
-    if (it.kind === 'pickled' && (!it.time || it.clientId == null)) {
+    // The first copy: a written count, and either no pickling time written at all (never a time written and not read) or a time
+    // and no client.
+    var noTime = !it.time && it.issues.some(function(x) { return x.code === 'notime'; });
+    if (it.kind === 'pickled' && it.qty != null && (noTime || (it.time && it.clientId == null))) {
       var k = prodResentKey(it);
       hit = later.filter(function(x) {
         return !x.used && x.key === k && (it.clientId == null || x.clientId === it.clientId) && (!it.time || x.time === it.time);

@@ -527,8 +527,8 @@ BRIGHTNER NIGHT USE 2 LTR MORNING USE 2 LTR`)}).lines.map(function(l){ return [l
     const chat = [
       wa('9:40 am', 'INCOMING MATERIAL TIME 9:15 AM\nNOVA CLAMPS\nRING--300 nos\nFor VAT A1\nPICKLING TIME 9:30 AM\nHOOK (60X40X2)--900 nos'),
       wa('1:00 pm', 'NOVA CLAMPS\nHOOK (60X40X2)--900 NOS\nPICKLING TIME 10:00 AM\nFOR BARREL'),
-      wa('3:00 pm', 'NOVA CLAMPS\nBOLT--500 NOS\nKESTREL\n4417-9102----80 kg\nPickling time 2:00pm'),
-      wa('3:00 pm', 'For barrel'),
+      wa('3:20 pm', 'NOVA CLAMPS\nBOLT--500 NOS\nKESTREL\n4417-9102----80 kg\nPickling time 2:00pm'),
+      wa('3:21 pm', 'For barrel'),
     ].join('\n');
     const m = await read(page, chat);
     expect(m[0].items.map(i => [i.kind, i.part, i.qty])).toEqual([['pickled', 'RING', 300], ['arrived', 'RING', 300]]);
@@ -573,9 +573,9 @@ BRIGHTNER NIGHT USE 2 LTR MORNING USE 2 LTR`)}).lines.map(function(l){ return [l
     const chat = [
       wa('9:40 am', 'PIN--40 nos\nPICKLING TIME 9:30 AM'),
       wa('1:00 pm', 'NOVA CLAMPS\nPIN--40 NOS\nPICKLING TIME 9:30 AM'),
-      wa('3:00 pm', 'NOVA CLAMPS\nBOLT--500 NOS\nPickling time 2:00pm'),
-      wa('3:00 pm', 'KESTREL\nNUT--80 kg\nPickling time 2:30pm'),
-      wa('3:01 pm', 'For barrel'),
+      wa('3:40 pm', 'NOVA CLAMPS\nBOLT--500 NOS\nPickling time 2:00pm'),
+      wa('3:40 pm', 'KESTREL\nNUT--80 kg\nPickling time 2:30pm'),
+      wa('3:41 pm', 'For barrel'),
     ].join('\n');
     const got = await ev(page, `(function(){
       msgIngest(relaySplit(${JSON.stringify(chat)}), 'zip', 'IMP-P289-R');

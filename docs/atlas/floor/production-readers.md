@@ -4,7 +4,7 @@ domain: floor
 modules: [split/prodparse.js]
 specs: []
 tests: [P189, P220, P222, P264, P277, P289]
-updated: 2026-11-28 (a line before or after the clock, a roll's work, a time sent alone, the loads a first reading missed: P289); 2026-11-27 (a line under each load, loads with no time, the night's work: P289); 2026-11-26 (the pickling hand's times over their loads; the supervisor's day on the lines, the barrel's out and in: P289); 2026-11-25 (the readers set against the owner's export: P289); 2026-11-17 (the day a line was taught is the device's day, written as a date: P277)
+updated: 2026-11-30 (a line sent alone, a load sent again whole, a long dash run: P289); 2026-11-28 (a line before or after the clock, a roll's work, a time sent alone, the loads a first reading missed: P289); 2026-11-27 (a line under each load, loads with no time, the night's work: P289); 2026-11-26 (the pickling hand's times over their loads; the supervisor's day on the lines, the barrel's out and in: P289); 2026-11-25 (the readers set against the owner's export: P289); 2026-11-17 (the day a line was taught is the device's day, written as a date: P277)
 ---
 
 ### Production typed as text, a slot a line
@@ -129,6 +129,13 @@ shapes read wrong now read as corrected (P289; every example below is made up):
   gauge's bracket ("52+10×64=(20×5)") is no part of the size. A written line over a night's work is kept when it is saved. **A pickling
   time sent alone** takes the same hand's loads that arrived that day and that no message pickles (`prodPairTimeAlone`), amber. Set
   against the corpus: four reads changed, each a correction (two loads a roll had lost, two time lines' client and line).
+- **30 Nov 2026.** **A line sent alone** ("For barrel", a minute after "… / Pickling time 2:00pm") is the line of the loads in the
+  same hand's pickling message just before it that have none, within fifteen minutes (`prodPairLineAlone`; `mcLaterSame` in Messages),
+  each said amber to confirm; the line had been lost. **A load sent again whole**: a load written with no client or no time ("…
+  PICKLING TIME 9:30 AM / HOOK--900 nos", nothing under it) that the same hand sends again that day with both is read once, from the
+  later message; the first copy is left out and said (`prodPairResent`). Picked by hand, it would have counted twice. **A dash run
+  of any length** between a part and its figure ("9102-4417----80 kg") ends the part; three were taken, and the part kept the
+  fourth. Set against the export to 30 Nov: three more parts lose a trailing dash; nothing else read differently.
 - **The loads a first reading missed** (the owner, 28 Nov 2026: *"Yes, update the reader too"*; Production → More → *Loads the reader
   missed*, `prodMissedFind`, `prodMissedAdd`). Every saved paste is read again by the reader as it is now; where it reads more loads
   than were saved from it, those with no saved entry of the same kind, part and figure (then of the same kind and figure, so an entry

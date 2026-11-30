@@ -109,7 +109,12 @@ function msgOtherSort(text, first) {
   var lines = text.split('\n').map(function(l) { return l.trim(); }).filter(Boolean);
   var qty = /\d+(?:\.\d+)?\s*(?:nos|no|pcs|kg|kgs)\b/i;
   if (MSG_CAPTION_RE.test(text)) return { kind: 'other', conf: 0.6, why: 'a photo’s caption: no reader takes it' };
+  // "For barrel" sent alone (30 Nov 2026): read as the line of the same hand's pickling message just before it (prodPairLineAlone).
+  if (lines.length === 1 && typeof prodLineAlone === 'function' && prodLineAlone(text)) return { kind: 'other', conf: 0.6, why: 'a line sent alone: the line of the pickling message just before it' };
   if (/^\s*\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{2,4}\/*\s*(?:sunday\s*of+|holiday|off\b|chhutti|closed)/i.test(first) && lines.length <= 3) return { kind: 'other', conf: 0.6, why: 'a dated notice that the plant is off' };
+  // "DD/MM/YY/ SUNDAY / ------CLOSE------" (30 Nov 2026): the day on its line, the word on the next. It had been "Not read", no word.
+  if (/^\s*\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{2,4}\/*\s*(?:sunday|holiday)?\s*$/i.test(first) && lines.length <= 3 &&
+    lines.slice(1).some(function(l) { return /^[\s\-_*]*(?:closed?|off|holiday|chhutti|band)[\s\-_*]*$/i.test(l); })) return { kind: 'other', conf: 0.6, why: 'a dated notice that the plant is off' };
   if (/^\s*[a-z]*\s*production\b/i.test(first) && lines.slice(1).some(function(l) { return qty.test(l); })) return { kind: 'other', conf: 0.2, like: 'production', why: 'a production block sent apart from its roll: no reader takes it alone' };
   if (lines.length >= 2 && lines.length <= 6 && /-{1,}\s*\d{1,2}[:.]\d{2}\s*(?:a\.?m|p\.?m)?\.?\s*$/i.test(lines[lines.length - 1])) return { kind: 'other', conf: 0.2, like: 'pickling', why: 'a load and a time, with no “pickling time” written' };
   if (/\bin\s*c?o?ming\b/i.test(first) && typeof PROD_CHEM_IN_RE !== 'undefined' && PROD_CHEM_IN_RE.test(first)) return { kind: 'other', conf: 0.3, like: 'stock', why: 'a chemical delivery with no figures' };

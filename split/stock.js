@@ -420,6 +420,16 @@ function stockParseDelivery(out, lines) {
 // "14) …" or "14. …"; a dot followed by a digit is a decimal, not a number's end ("80.5 LTR available", a wrapped
 // line, read as item 80).
 var STOCK_ITEM_RE = /^\s*(\d{1,2})\s*(?:\)|\.(?!\d))\s*(.*)$/;
+// A line that is a whole item by itself: a name of letters first, then a figure with its unit (parseStockMessage).
+var STOCK_HAS_FIG_RE = new RegExp('\\d+(?:\\.\\d+)?\\s*(?:' + Object.keys(STOCK_UNITS).join('|') + ')\\b', 'i');
+var STOCK_WHOLE_RE = new RegExp('^[A-Za-z][A-Za-z0-9 .&()-]*?\\s\\d+(?:\\.\\d+)?(?:\\s*[-+=]\\s*\\d+(?:\\.\\d+)?)*\\s*(?:' + Object.keys(STOCK_UNITS).join('|') + ')\\b', 'i');
+function stockWholeItem(line) {
+  var s = String(line || '').trim(), w = (s.match(/^[A-Za-z]+/) || [''])[0].toUpperCase();
+  // A word of the working ("USE 30 LTR", "AVAILABLE 70 LTR", "ADD 20 KG") or a bath or a time of day ("VAT A2 20 KG", "MORNING USE …")
+  // is the line above's, never an item of its own.
+  if (!STOCK_WHOLE_RE.test(s) || STOCK_KEYWORDS[w] || /^(VAT|V|A|BARREL|BERRAL|BEREL|MORNING|EVENING|NIGHT|DAY|TOTAL|OLD|NEW|STOCK|OPENING|CLOSING|LEFT)$/.test(w)) return false;
+  return true;
+}
 
 /* The whole message → its window, its sender if the WhatsApp line came with
    it, and one entry per numbered line. */
@@ -437,6 +447,15 @@ function parseStockMessage(text) {
     var im = line.match(STOCK_ITEM_RE);
     if (im) {
       cur = { n: +im[1], raw: im[2].trim() };
+      out.lines.push(cur);
+      return;
+    }
+    // "9) ACID 40 LTR" / "SODA 25 KG" (30 Nov 2026): a line with no number that is a whole item of its own (a name, then a figure
+    // with its unit), under a numbered line that already has its figure, is the next item, not a wrap of that line. It had been
+    // joined to the line above, whose closing then read as the next item's figure, and the next item was lost. A wrap ("80.5 LTR
+    // available") starts with no name, and a line whose own figure is still to come takes what follows it.
+    if (cur && stockWholeItem(line) && STOCK_HAS_FIG_RE.test(cur.raw.split('\n').pop())) {
+      cur = { n: cur.n + 1, raw: line.trim(), unnumbered: true };
       out.lines.push(cur);
       return;
     }

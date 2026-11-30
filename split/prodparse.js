@@ -189,12 +189,14 @@ function prodReadItem(line, idx) {
     if (toks[1]) { out.qty2 = parseFloat(toks[1].num); out.unit2 = toks[1].unit; }
   } else {
     // "47×53=20×5=90 VAT A 1": the line written after a figure with no unit is not the figure's (parsePickling takes it as the line).
-    var tail = /^(.*?[A-Za-z0-9)\]])\s*(?:-{1,3}|_{2}|=)\s*(\d+(?:\.\d+)?)\s*$/.exec(s.replace(PROD_LINE_END_RE, ''));
+    var tail = /^(.*?[A-Za-z0-9)\]])\s*(?:-+|_{2,}|=)\s*(\d+(?:\.\d+)?)\s*$/.exec(s.replace(PROD_LINE_END_RE, ''));
     // No unit written: a figure with decimals is weighed ("188CD-45.240"), a whole one counted. Said on the review.
     if (tail) { partText = tail[1]; out.qty = parseFloat(tail[2]); out.qtySrc = 'written'; out.unit = /\.\d/.test(tail[2]) ? 'KG' : 'NOS'; out.unitGuess = true; }
     else if (/\.{3,}\s*$/.test(s)) { partText = s.replace(/\.{3,}\s*$/, ''); out.dots = true; }
   }
-  partText = partText.replace(/\s*(?:-{1,3}|_{2}|=|,)\s*$/, '').replace(/\(\s*now\s*\)/i, '').trim();
+  // "9102-4417----100 kg" (30 Nov 2026): a dash run of any length between the part and its figure. Three were taken, and the part
+  // kept the fourth ("9102-4417-").
+  partText = partText.replace(/\s*(?:-+|_{2,}|=|,)\s*$/, '').replace(/\(\s*now\s*\)/i, '').trim();
   // A client written at the front: the longest run of up to three words that names one ("Delta--4242" is two).
   partText = partText.replace(/^([A-Za-z][A-Za-z.&]*)-{2,3}(?=[A-Za-z0-9])/, '$1 ');
   var words = partText.split(/\s+/).filter(Boolean), alpha = 0;
@@ -1331,7 +1333,61 @@ function parseProdPaste(text, ctx) {
   });
   prodPairPower(msgs);
   prodPairTimeAlone(msgs);
+  prodPairLineAlone(msgs);
+  prodPairResent(msgs);
   return msgs;
+}
+/* A line sent alone ("For barrel", a minute after "… / Pickling time 1:00pm", 30 Nov 2026): the line of the loads in the same
+   hand's pickling message just before it that have none, said amber. The line had been lost, and the loads saved with no line. */
+var PROD_LINE_ALONE_MIN = 15;
+function prodLineAlone(text) {
+  var ls = String(text || '').split('\n').map(function(l) { return l.trim(); }).filter(Boolean);
+  return ls.length === 1 ? prodDestOfLine(ls[0]) : null;
+}
+function prodGiveLine(m, dest, at) {
+  var n = 0;
+  (m.read.items || []).forEach(function(it) {
+    if (it.kind !== 'pickled' || it.dest) return;
+    it.dest = dest; n++;
+    it.issues.push({ tone: 'amber', code: 'linenext', text: 'No line in its message: ' + PROD_LINE_LABEL[dest] + ', sent alone after it' + (at != null ? ' at ' + relayClockLabel(at) : '') + '. Confirm it.' });
+  });
+  return n;
+}
+function prodPairLineAlone(msgs) {
+  msgs.forEach(function(m, mi) {
+    var dest = m.read.items.length ? null : prodLineAlone(m.text);
+    if (!dest) return;
+    for (var j = mi - 1; j >= 0; j--) {
+      var pm = msgs[j];
+      if (pm.sentOn !== m.sentOn || (pm.sentBy || '') !== (m.sentBy || '')) continue;
+      if (pm.kind !== 'pickling' || m.sentAt == null || pm.sentAt == null || m.sentAt - pm.sentAt > PROD_LINE_ALONE_MIN) return;
+      if (prodGiveLine(pm, dest, m.sentAt)) m.read.notes = [{ text: 'The line of the message above: ' + PROD_LINE_LABEL[dest] }];
+      return;
+    }
+  });
+}
+/* A load written with no client or no time, sent again later that day by the same hand with them (30 Nov 2026: a pad's count after
+   a pickling time, nothing under it; the same part and count three hours later with its time and line): the first copy is left
+   out, said, and the load is read once, from the later message. Picked by hand, the first copy would have counted it twice. */
+function prodResentKey(it) { return [rateKey(prodPartBase(it.part || '')), it.qty, it.unit || ''].join('|'); }
+function prodDropResent(m, later) {
+  var keep = [];
+  (m.read.items || []).forEach(function(it) {
+    var hit = it.kind === 'pickled' && (!it.time || it.clientId == null) ? later.filter(function(x) { return x.key === prodResentKey(it); })[0] : null;
+    if (!hit) { keep.push(it); return; }
+    (m.read.notes = m.read.notes || []).push({ n: it.n, raw: it.raw, text: 'Sent again' + (hit.at != null ? ' at ' + relayClockLabel(hit.at) : ' later') + ' with ' + (it.time ? 'its client' : 'its time') + ': read there, not here' });
+  });
+  m.read.items = keep;
+}
+function prodPairResent(msgs) {
+  msgs.forEach(function(m, mi) {
+    var later = [];
+    msgs.slice(mi + 1).forEach(function(x) {
+      if (x.sentOn !== m.sentOn || (x.sentBy || '') !== (m.sentBy || '')) return;
+      x.read.items.forEach(function(it) { if (it.kind === 'pickled' && it.time && it.clientId != null) later.push({ key: prodResentKey(it), at: x.sentAt }); });
+    });
+    if (later.length) prodDropResent(m, later);
+  });
 }
 /* "Pickling time 9:15 am / For Vat A1" sent alone (27 Nov 2026) after "INCOMING MATERIAL TIME 8:50 AM / …" from the same hand that
    day: the loads that arrived and are pickled in no message here went in at that time, to that line, said amber for the owner to

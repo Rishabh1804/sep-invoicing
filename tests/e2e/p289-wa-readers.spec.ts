@@ -513,4 +513,40 @@ BRIGHTNER NIGHT USE 2 LTR MORNING USE 2 LTR`)}).lines.map(function(l){ return [l
     const n = await ev(page, `parseStockMessage('1) BRIGHTNER 80 LTR use 5 LTR available 75 LTR').lines.length`);
     expect(n).toBe(1);
   });
+
+  test('the floor on 30 Nov 2026: a stock line with no number, a line sent alone, a long dash run, a load sent again whole, all out, a day off', async ({ page }) => {
+    await load(page);
+    // A stock list's last item written with no number is an item of its own; a wrap of the working stays with its line.
+    const st = await ev(page, `(function(){ var p = parseStockMessage(${JSON.stringify('1) BRIGHTNER 80 LTR\n\n2) ACID 40-5=35 LTR\n\nSODA LIQUID 25 KG')});
+      return p.lines.map(function(l) { return [l.n, l.name, l.O, l.U, l.C]; }); })()`);
+    expect(st).toEqual([[1, 'BRIGHTNER', null, null, 80], [2, 'ACID', 40, 5, 35], [3, 'SODA LIQUID', null, null, 25]]);
+    expect(await ev(page, `parseStockMessage(${JSON.stringify('1) ACID 60 LTR\nUSE 20 LTR\nAVAILABLE 40 LTR')}).lines.length`)).toBe(1);
+    // A load after the pickling time with no client and nothing under it, sent again whole later: read once, from the later message.
+    // A line sent alone a minute after its pickling message is the line of its loads. A dash run of any length ends the part.
+    const wa = (at: string, text: string) => `${D.dmy}, ${at} - Pickler: ${text}`;
+    const chat = [
+      wa('9:40 am', 'INCOMING MATERIAL TIME 9:15 AM\nNOVA CLAMPS\nRING--300 nos\nFor VAT A1\nPICKLING TIME 9:30 AM\nHOOK (60X40X2)--900 nos'),
+      wa('1:00 pm', 'NOVA CLAMPS\nHOOK (60X40X2)--900 NOS\nPICKLING TIME 10:00 AM\nFOR BARREL'),
+      wa('3:00 pm', 'NOVA CLAMPS\nBOLT--500 NOS\nKESTREL\n4417-9102----80 kg\nPickling time 2:00pm'),
+      wa('3:00 pm', 'For barrel'),
+    ].join('\n');
+    const m = await read(page, chat);
+    expect(m[0].items.map(i => [i.kind, i.part, i.qty])).toEqual([['pickled', 'RING', 300], ['arrived', 'RING', 300]]);
+    expect(m[0].notes).toContain('Sent again at 1 PM with its time: read there, not here');
+    expect(m[2].items.map(i => [i.clientId, i.part, i.qty, i.dest])).toEqual([[11, 'BOLT', 500, 'barrel'], [13, '4417-9102', 80, 'barrel']]);
+    expect(m[2].items.every(i => i.codes.includes('amber:linenext'))).toBe(true);
+    expect(m[3].notes).toEqual(['The line of the message above: Barrel']);
+    expect(await ev(page, `msgSort({ text: 'For barrel' }).why`)).toBe('a line sent alone: the line of the pickling message just before it');
+    expect(await ev(page, `msgSort({ text: ${JSON.stringify(D.dmy + '/ SUNDAY\n------CLOSE------')} }).why`)).toBe('a dated notice that the plant is off');
+    // The same in the messages' check, each message read on its own: the 3 PM loads take the line sent after them, the first
+    // message's copy is left out, and the load is saved once. A roll that says "ALL OUT" says so, not "0 present".
+    const all = chat + '\n' + `${D.dmy}, 9:00 am - Supervisor: ${D.dmy}/OUT TIME\n------5:00 PM------\nALL OUT`;
+    await ev(page, `(function(){ msgIngest(relaySplit(${JSON.stringify(all)}), 'zip', 'IMP-P289-30'); saveState(); mcOpen({ importId: 'IMP-P289-30' }); })()`);
+    await expect(page.locator('[data-mc]')).toBeVisible();
+    await expect(page.locator(`[data-mc-row][data-kind="out"]`)).toContainText('all out at 5 PM');
+    await ev(page, `(function(){ mcShown().forEach(function(r) { if (r.tickable && r.kind !== 'out') _mc.tick[r.id] = true; }); mcRedraw(); })()`);
+    await page.locator('[data-action="invMsgMcSave"]').click();
+    const got = await ev(page, `S.production.entries.filter(function(e) { return e.kind === 'pickled'; }).map(function(e) { return [e.part, e.qty, e.time, e.dest || null]; }).sort()`);
+    expect(got).toEqual([['4417-9102', 80, '14:00', 'barrel'], ['BOLT', 500, '14:00', 'barrel'], ['HOOK (60X40X2)', 900, '10:00', 'barrel'], ['RING', 300, '09:30', 'vat-a1']]);
+  });
 });

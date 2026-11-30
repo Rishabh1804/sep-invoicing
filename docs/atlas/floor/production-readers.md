@@ -134,17 +134,19 @@ shapes read wrong now read as corrected (P289; every example below is made up):
   each said amber to confirm; the line had been lost. **A load listed after an incoming block's pickling
   time**, with no time of its own ("INCOMING MATERIAL TIME 9:15 AM / … / PICKLING TIME 9:30 AM / HOOK--900 nos"), arrived at the
   block's time and is waiting, said amber (`waiting`); the message that pickles it, that day or the next, by the same hand or
-  another, then counts it once. Read as pickled with no time, it was counted again when that message came. **A load sent again
+  another, then counts it once. A load there that carries a line (its own "For barrel", or its block's) is not waiting: pickled, its
+  time asked, the line kept. Read as pickled with no time, it was counted again when that message came. **A load sent again
   whole**, where no incoming head stands over it: a pickled load with a written count and either no pickling time written at all
   (never a time written and not read) or a time and no client, that the same hand sends again that day with both, is read once, from
   the later message; the first copy is left out and said (`prodPairResent`). The same load is the same part as written (its gauge
   kept), count, unit and day, the same client where the first copy names one and the same time where it has one; in a paste one
   later copy answers one earlier copy; a message set aside, a repeat or one kept to learn from answers none (`mcLaterSame`). A whole
   load whose copy with no time was saved before is said amber, not left out (`prodResentSaved`); a re-send with another count is two
-  loads to the reader. **A clock with AM or PM and no colon** ("Pickling time 245 pm") is that clock, amber (`nocolon`). **A dash run
+  loads to the reader. **A clock with AM or PM and no colon** ("Pickling time 245 pm", "INCOMING MATERIAL TIME 915 AM") is that clock, amber
+  (`nocolon`), read before the clock is taken off its line (`prodColonClock`). **A dash run
   of any length** between a part and its figure ("9102-4417----80 kg") ends the part; three were taken, and the part kept the
   fourth. Set against the export to 30 Nov: four more parts lose a trailing dash, three loads read as arrived and waiting (two of
-  27 Nov, one of 30 Nov), one time with no colon is read; nothing else read differently.
+  27 Nov, one of 30 Nov), one time with no colon is read, and two loads take the line sent alone after them; nothing else read differently.
 - **The loads a first reading missed** (the owner, 28 Nov 2026: *"Yes, update the reader too"*; Production → More → *Loads the reader
   missed*, `prodMissedFind`, `prodMissedAdd`). Every saved paste is read again by the reader as it is now; where it reads more loads
   than were saved from it, those with no saved entry of the same kind, part and figure (then of the same kind and figure, so an entry

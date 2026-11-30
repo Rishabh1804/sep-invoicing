@@ -485,6 +485,7 @@ function parseStockMessage(text) {
     for (var k in p) l[k] = p[k];
     l.key = stockKey(l.name);
     if (l.bathFromLine) l.issues.push({ level: 'amber', code: 'usebath', text: 'No bath written by this use: ' + l.bathFromLine + ', the one its line names.' });
+    if (l.unnumbered) l.issues.push({ level: 'amber', code: 'unnumbered', text: 'Written with no number: read as an item of its own, number ' + l.n + '.' });
   });
   return out;
 }

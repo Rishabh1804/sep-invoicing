@@ -82,16 +82,27 @@ function prodKind(text) {
 
 /* A time as the floor writes it, in minutes. Three-digit hours ("109:00AM") are a slip, never read as 9:00; a
    time with no AM/PM takes the reading closest before the moment it was posted. */
+/* A clock written with AM or PM and no colon ("245 pm", "1015 AM"), the first figure of its text: the same text with the colon in.
+   The readers that take a clock off its line (the pickling time's, the incoming head's) read it after this, so the clock's last
+   digits are never left on the line as a part. */
+function prodColonClock(text) {
+  var s = String(text == null ? '' : text), nc = /(^|[^\d:.;])(\d{1,2})([0-5]\d)(\s*(?:a\.?\s?m|p\.?\s?m)\b)/i.exec(s);
+  if (!nc || +nc[2] < 1 || +nc[2] > 12 || /\d/.test(s.slice(0, nc.index))) return { text: s, changed: false };
+  return { text: s.slice(0, nc.index) + nc[1] + nc[2] + ':' + nc[3] + nc[4] + s.slice(nc.index + nc[0].length), changed: true, written: (nc[2] + nc[3] + nc[4]).trim() };
+}
+/* Said on the time read from it: alone, or after what the clock itself raised (a slipped AM or PM, a time later than the post). */
+function prodSayNoColon(r, written) {
+  if (!r || r.min == null) return r;
+  var say = 'Written "' + written + '" with no colon: read as ' + relayClockLabel(r.min) + '.';
+  r.issue = r.issue ? Object.assign({}, r.issue, { tone: r.issue.tone === 'info' ? 'amber' : r.issue.tone, text: r.issue.text + ' ' + say }) : { tone: 'amber', code: 'nocolon', text: say };
+  return r;
+}
 function prodTimeOf(frag, sentAt) {
   var s = String(frag || '').replace(/\d{1,2}\/\d{1,2}\/\d{2,4}\/?/g, ' ');
-  // "Pickling time 230 pm" (30 Nov 2026's review): a clock of three or four digits with AM or PM and no colon is that clock, said
+  // "Pickling time 245 pm" (30 Nov 2026's review): a clock of three or four digits with AM or PM and no colon is that clock, said
   // amber. It had been left unread, and the load saved with no time.
-  var nc = /(^|[^\d:.;])(\d{1,2})([0-5]\d)(\s*(?:a\.?\s?m|p\.?\s?m)\b)/i.exec(s);
-  if (nc && +nc[2] >= 1 && +nc[2] <= 12 && !/\d/.test(s.slice(0, nc.index))) {
-    var r = prodTimeOf(s.slice(0, nc.index) + nc[1] + nc[2] + ':' + nc[3] + nc[4] + s.slice(nc.index + nc[0].length), sentAt);
-    if (r.min != null && !r.issue) r.issue = { tone: 'amber', code: 'nocolon', text: 'Written "' + (nc[2] + nc[3] + nc[4]).trim() + '" with no colon: read as ' + relayClockLabel(r.min) + '.' };
-    return r;
-  }
+  var cc = prodColonClock(s);
+  if (cc.changed) return prodSayNoColon(prodTimeOf(cc.text, sentAt), cc.written);
   var m = /(\d{1,3})\s*(?:[:.;]\s*(\d{1,2}))?\s*(a\.?\s?m\.?|p\.?\s?m\.?)?/i.exec(s);
   if (!m) return { min: null };
   var h = +m[1], mm = m[2] != null ? +m[2] : 0, ap = m[3] ? (/p/i.test(m[3]) ? 'pm' : 'am') : '';
@@ -343,8 +354,13 @@ function parsePickling(msg, ctx) {
     // so three days before, pickled the next morning by another hand at another count): arrived at the block's time and waiting,
     // said amber. Read as pickled with no time, they were counted again when the message that pickles them came.
     if (mode === 'pickled' && waitFrom) {
-      var own = pendingParts.filter(function(it) { return it.ownTime; }), wait = pendingParts.filter(function(it) { return !it.ownTime; });
-      if (own.length) { pendingParts = own; flush('pickled', null); }
+      // A load that carries a line (its own, or its block's) is going somewhere: pickled, its time asked, the line kept, as before.
+      var lined = function(it) { return !!(it.dest || blockDest); };
+      var own = pendingParts.filter(function(it) { return it.ownTime || lined(it); }), wait = pendingParts.filter(function(it) { return !it.ownTime && !lined(it); });
+      if (own.length) {
+        own.forEach(function(it) { if (!it.ownTime) it.issues.push({ tone: 'amber', code: 'notime', text: 'No pickling time written under it.' }); });
+        pendingParts = own; flush('pickled', null);
+      }
       wait.forEach(function(it) { it.issues.push({ tone: 'amber', code: 'waiting', text: 'Listed after its block’s pickling time, with none of its own: read as arrived' + (waitFrom.min != null ? ' at ' + relayClockLabel(waitFrom.min) : '') + ', not yet pickled.' }); });
       pendingParts = wait; flush('arrived', waitFrom);
       return;
@@ -369,12 +385,16 @@ function parsePickling(msg, ctx) {
       return;
     }
     if (prodIsPowerLine(line)) { prodPowerStep(power, line, raw, n, date, msg.sentAt, items, notes); return; }
+    // A clock with no colon on a time's line or an incoming head: the colon goes in before the clock is taken off the line.
+    var lcc = prodIsIncomingLine(line) || prodIsTimeLine(line) ? prodColonClock(line.replace(/^.*?(t\w*me(?:s\b)?|rime)/i, '')) : { changed: false };
+    if (lcc.changed) line = line.slice(0, line.length - line.replace(/^.*?(t\w*me(?:s\b)?|rime)/i, '').length) + lcc.text;
     if (prodIsIncomingLine(line)) {
       flushOpen();
       headT = null; headNote = null; waitFrom = null;
       mode = 'arrived';
       var afterHead = line.replace(/^.*?(t\w*me|rime)/i, '');
       arrivedAt = prodTimeOf(afterHead, msg.sentAt);
+      if (lcc.changed) prodSayNoColon(arrivedAt, lcc.written);
       // "IncomingMaterial time 4:15 pm SUPPORT(3319)--1000 Nos": a part written on the head line itself.
       var tail = afterHead.replace(/^\s*\d{1,2}\s*(?:[:.]\s*\d{2})?\s*(?:a\.?\s?m\.?|p\.?\s?m\.?)?/i, '').trim();
       if (/[A-Za-z]/.test(tail) && /\d/.test(tail)) pendingParts.push(prodItemRecord(prodReadItem(tail, ctx.clients), group || lastGroup, raw, n, date, noDate));
@@ -387,6 +407,7 @@ function parsePickling(msg, ctx) {
       var tck = PROD_CLOCK_RE.exec(tAfter);
       if (tck && /[A-Za-z]/.test(tAfter.slice(0, tck.index))) { tMid = tAfter.slice(0, tck.index).replace(/^[\s.:*-]+|[\s.:*-]+$/g, ''); tAfter = tAfter.slice(tck.index); }
       var t = prodTimeOf(tAfter, msg.sentAt);
+      if (lcc.changed) prodSayNoColon(t, lcc.written);
       var re = /\bre[-\s]*p/i.test(line);
       // "VAT A 2 PICKLING TIME 2:40 PM 52×64=20×5=120" (owner, 25 Nov 2026): the line written before the time is where the loads
       // are going, and a load written after the time is one of them. The whole line had been a time with nothing above it.
@@ -1384,9 +1405,9 @@ function prodPairLineAlone(msgs) {
     }
   });
 }
-/* A load written with no client or no time, sent again later that day by the same hand with them (30 Nov 2026: a load's count after
-   a pickling time, nothing under it; the same part and count later that day with its time and line): the first copy is left
-   out, said, and the load is read once, from the later message. Picked by hand, the first copy would have counted it twice. */
+/* A pickled load written with no time or no client, under no incoming head, sent again later that day by the same hand with both:
+   the first copy is left out, said, and the load is read once, from the later message. Picked by hand, the first copy would have
+   counted it twice. (Under an incoming head such a load has arrived and waits: parsePickling's flushOpen.) */
 // The part as written, its gauge kept (a part may be priced by gauge), the count, the unit and the day.
 function prodResentKey(it) { return [rateKey(String(it.part || '').replace(/[×✕]/g, 'X')), it.qty, it.unit || '', it.date || ''].join('|'); }
 /* `later`: { key, clientId, time, at, used } for each whole pickled load sent after, one-to-one: a later copy answers one earlier

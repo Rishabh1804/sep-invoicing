@@ -423,12 +423,20 @@ var STOCK_ITEM_RE = /^\s*(\d{1,2})\s*(?:\)|\.(?!\d))\s*(.*)$/;
 // A line that is a whole item by itself: a name of letters first, then a figure with its unit (parseStockMessage).
 var STOCK_HAS_FIG_RE = new RegExp('\\d+(?:\\.\\d+)?\\s*(?:' + Object.keys(STOCK_UNITS).join('|') + ')\\b', 'i');
 var STOCK_WHOLE_RE = new RegExp('^[A-Za-z][A-Za-z0-9 .&()-]*?\\s\\d+(?:\\.\\d+)?(?:\\s*[-+=]\\s*\\d+(?:\\.\\d+)?)*\\s*(?:' + Object.keys(STOCK_UNITS).join('|') + ')\\b', 'i');
-function stockWholeItem(line) {
-  var s = String(line || '').trim(), w = (s.match(/^[A-Za-z]+/) || [''])[0].toUpperCase();
-  // A word of the working ("USE 30 LTR", "AVAILABLE 70 LTR", "ADD 20 KG") or a bath or a time of day ("VAT A2 20 KG", "MORNING USE …")
-  // is the line above's, never an item of its own.
-  if (!STOCK_WHOLE_RE.test(s) || STOCK_KEYWORDS[w] || /^(VAT|V|A|BARREL|BERRAL|BEREL|MORNING|EVENING|NIGHT|DAY|TOTAL|OLD|NEW|STOCK|OPENING|CLOSING|LEFT)$/.test(w)) return false;
-  return true;
+var STOCK_NOT_A_NAME = { TODAY: 1, AAJ: 1, KAL: 1, MORNING: 1, NOON: 1, AFTERNOON: 1, EVENING: 1, NIGHT: 1, DAY: 1, AFTER: 1, BEFORE: 1,
+  AT: 1, TOTAL: 1, GRAND: 1, REMAINING: 1, REMAIN: 1, LESS: 1, PLUS: 1, MINUS: 1, OLD: 1, NEW: 1, STOCK: 1, OPENING: 1, CLOSING: 1,
+  LEFT: 1, FROM: 1, TO: 1, IN: 1, OUT: 1, ONLY: 1, NET: 1 };
+/* A line that is a whole item by itself: a name of three letters or more, none of them a word of the working, a time of day or a
+   bath, and not the item above's own name, then a figure with its unit. Anything else is the line above's wrap, as it always was. */
+function stockWholeItem(line, above) {
+  var s = String(line || '').trim();
+  if (!STOCK_WHOLE_RE.test(s)) return false;
+  var name = s.replace(/\s*\d[\s\S]*$/, '').trim(), words = name.toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
+  if ((name.match(/[A-Za-z]/g) || []).length < 3) return false;
+  if (words.some(function(w) { return STOCK_KEYWORDS[w] || STOCK_NOT_A_NAME[w]; })) return false;
+  if (new RegExp(STOCK_BATH_NAME_RE.source, 'i').test(name)) return false;
+  var k = stockKey(name), ak = stockKey(String(above || '').split('\n')[0].replace(/\s*\d[\s\S]*$/, ''));
+  return !(k && ak && (k === ak || k.indexOf(ak + ' ') === 0 || ak.indexOf(k + ' ') === 0));
 }
 
 /* The whole message → its window, its sender if the WhatsApp line came with
@@ -441,8 +449,9 @@ function parseStockMessage(text) {
   if (first) { out.sentBy = first.sentBy; out.sentOn = first.sentOn; }
   var lines = msgs.map(function(m) { return m.text; }).join('\n').split('\n');
   if (lines.some(function(l) { return STOCK_DELIVERY_RE.test(l) && !STOCK_ITEM_RE.test(l); })) return stockParseDelivery(out, lines);
-  var cur = null, dates = [];
-  lines.forEach(function(line) {
+  var cur = null, dates = [], lastNumbered = -1;
+  lines.forEach(function(line, li) { if (STOCK_ITEM_RE.test(line)) lastNumbered = li; });
+  lines.forEach(function(line, li) {
     if (!line.trim() || /^[\s.\-_*]+$/.test(line)) return;
     var im = line.match(STOCK_ITEM_RE);
     if (im) {
@@ -454,7 +463,8 @@ function parseStockMessage(text) {
     // with its unit), under a numbered line that already has its figure, is the next item, not a wrap of that line. It had been
     // joined to the line above, whose closing then read as the next item's figure, and the next item was lost. A wrap ("80.5 LTR
     // available") starts with no name, and a line whose own figure is still to come takes what follows it.
-    if (cur && stockWholeItem(line) && STOCK_HAS_FIG_RE.test(cur.raw.split('\n').pop())) {
+    // Only after the last numbered line: one between two numbered lines would take a number already used.
+    if (cur && li > lastNumbered && stockWholeItem(line, cur.raw) && STOCK_HAS_FIG_RE.test(cur.raw.split('\n').pop())) {
       cur = { n: cur.n + 1, raw: line.trim(), unnumbered: true };
       out.lines.push(cur);
       return;

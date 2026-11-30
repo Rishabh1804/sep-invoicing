@@ -198,7 +198,7 @@ function prodReadItem(line, idx) {
   // kept the fourth ("9102-4417-").
   partText = partText.replace(/\s*(?:-+|_{2,}|=|,)\s*$/, '').replace(/\(\s*now\s*\)/i, '').trim();
   // A client written at the front: the longest run of up to three words that names one ("Delta--4242" is two).
-  partText = partText.replace(/^([A-Za-z][A-Za-z.&]*)-{2,3}(?=[A-Za-z0-9])/, '$1 ');
+  partText = partText.replace(/^([A-Za-z][A-Za-z.&]*)-{2,}(?=[A-Za-z0-9])/, '$1 ');
   var words = partText.split(/\s+/).filter(Boolean), alpha = 0;
   while (alpha < words.length && alpha < 3 && /^[A-Za-z][A-Za-z.&]*$/.test(words[alpha])) alpha++;
   var peel = function(exact) {
@@ -1369,24 +1369,52 @@ function prodPairLineAlone(msgs) {
 /* A load written with no client or no time, sent again later that day by the same hand with them (30 Nov 2026: a pad's count after
    a pickling time, nothing under it; the same part and count three hours later with its time and line): the first copy is left
    out, said, and the load is read once, from the later message. Picked by hand, the first copy would have counted it twice. */
-function prodResentKey(it) { return [rateKey(prodPartBase(it.part || '')), it.qty, it.unit || ''].join('|'); }
+// The part as written, its gauge kept (clamps are priced by gauge), the count, the unit and the day.
+function prodResentKey(it) { return [rateKey(String(it.part || '').replace(/[×✕]/g, 'X')), it.qty, it.unit || '', it.date || ''].join('|'); }
+/* `later`: { key, clientId, time, at, used } for each whole pickled load sent after, one-to-one: a later copy answers one earlier
+   copy, never two. The first copy's client, where it has one, and its time, where it has one, must be the later copy's. */
 function prodDropResent(m, later) {
   var keep = [];
   (m.read.items || []).forEach(function(it) {
-    var hit = it.kind === 'pickled' && (!it.time || it.clientId == null) ? later.filter(function(x) { return x.key === prodResentKey(it); })[0] : null;
+    var hit = null;
+    if (it.kind === 'pickled' && (!it.time || it.clientId == null)) {
+      var k = prodResentKey(it);
+      hit = later.filter(function(x) {
+        return !x.used && x.key === k && (it.clientId == null || x.clientId === it.clientId) && (!it.time || x.time === it.time);
+      })[0] || null;
+    }
     if (!hit) { keep.push(it); return; }
-    (m.read.notes = m.read.notes || []).push({ n: it.n, raw: it.raw, text: 'Sent again' + (hit.at != null ? ' at ' + relayClockLabel(hit.at) : ' later') + ' with ' + (it.time ? 'its client' : 'its time') + ': read there, not here' });
+    hit.used = true;
+    (m.read.notes = m.read.notes || []).push({ n: it.n, raw: it.raw, resent: true, text: 'Sent again' + (hit.at != null ? ' at ' + relayClockLabel(hit.at) : ' later') + ' with ' + (it.time ? 'its client' : 'its time') + ': read there, not here' });
   });
   m.read.items = keep;
 }
+function prodLaterWhole(items, at) {
+  return items.filter(function(it) { return it.kind === 'pickled' && it.time && it.clientId != null; })
+    .map(function(it) { return { key: prodResentKey(it), clientId: it.clientId, time: it.time, at: at, used: false }; });
+}
 function prodPairResent(msgs) {
-  msgs.forEach(function(m, mi) {
-    var later = [];
-    msgs.slice(mi + 1).forEach(function(x) {
-      if (x.sentOn !== m.sentOn || (x.sentBy || '') !== (m.sentBy || '')) return;
-      x.read.items.forEach(function(it) { if (it.kind === 'pickled' && it.time && it.clientId != null) later.push({ key: prodResentKey(it), at: x.sentAt }); });
+  // Read from the last message back, so each later copy is taken by the copy nearest before it, and once.
+  var later = [];
+  for (var mi = msgs.length - 1; mi >= 0; mi--) {
+    var m = msgs[mi];
+    var mine = later.filter(function(x) { return x.sentOn === m.sentOn && x.sentBy === (m.sentBy || ''); });
+    if (mine.length) prodDropResent(m, mine);
+    prodLaterWhole(m.read.items, m.sentAt).forEach(function(x) { x.sentOn = m.sentOn; x.sentBy = m.sentBy || ''; later.push(x); });
+  }
+  prodResentSaved(msgs);
+}
+/* A whole load whose copy with no time or no client was saved before, in an earlier reading: said amber on the whole one, which is
+   not left out (the saved copy may be another load). */
+function prodResentSaved(msgs) {
+  var stored = typeof prodData === 'function' && typeof S !== 'undefined' && S && S.production ? prodData().entries.filter(function(e) { return e.kind === 'pickled' && !e.voidedAt && (!e.time || e.clientId == null); }) : [];
+  if (!stored.length) return;
+  msgs.forEach(function(m) {
+    m.read.items.forEach(function(it) {
+      if (it.kind !== 'pickled' || !it.time || it.clientId == null) return;
+      var k = prodResentKey(it), e = stored.filter(function(x) { return prodResentKey(x) === k && (x.clientId == null || x.clientId === it.clientId); })[0];
+      if (e) it.issues.push({ tone: 'amber', code: 'resentsaved', text: 'A copy of this load with no ' + (e.time ? 'client' : 'time') + ' was saved before: check it is not the same load.' });
     });
-    if (later.length) prodDropResent(m, later);
   });
 }
 /* "Pickling time 9:15 am / For Vat A1" sent alone (27 Nov 2026) after "INCOMING MATERIAL TIME 8:50 AM / …" from the same hand that

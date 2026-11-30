@@ -158,15 +158,20 @@ function mcTimeAlone(rec, m) {
    lists with no client or no time that a later message lists whole (prodPairResent). Read here as a paste of both is read. */
 function mcLaterSame(rec, m) {
   if (!m || m.kind !== 'pickling') return;
-  var mine = mcMin(rec);
-  var after = msgStore().filter(function(x) { return x !== rec && x.sentOn === rec.sentOn && (x.sentBy || '') === (rec.sentBy || '') && (mcMin(x) || 0) >= (mine || 0); })
-    .sort(function(a, b) { return (mcMin(a) || 0) - (mcMin(b) || 0); });
-  var next = after[0], dest = next ? prodLineAlone(next.text) : null;
-  if (dest && mine != null && (mcMin(next) || 0) - mine <= PROD_LINE_ALONE_MIN) prodGiveLine(m, dest, mcMin(next));
+  // After this one: a later minute, or the same minute and further down the store (the export's order). A message set aside, a
+  // repeat or an older one kept to learn from says nothing about this one.
+  var store = msgStore(), mine = mcMin(rec), at = store.indexOf(rec);
+  var after = store.map(function(x, i) { return { x: x, i: i, min: mcMin(x) }; }).filter(function(o) {
+    var x = o.x;
+    if (x === rec || x.sentOn !== rec.sentOn || (x.sentBy || '') !== (rec.sentBy || '') || x.status === 'skipped' || x.status === 'dup' || x.status === 'learn') return false;
+    return mine == null || o.min == null ? o.i > at : o.min > mine || (o.min === mine && o.i > at);
+  }).sort(function(a, b) { return ((a.min || 0) - (b.min || 0)) || (a.i - b.i); });
+  var next = after[0], dest = next ? prodLineAlone(next.x.text) : null;
+  if (dest && (mine == null || next.min == null || next.min - mine <= PROD_LINE_ALONE_MIN)) prodGiveLine(m, dest, next.min);
   var later = [];
-  after.forEach(function(x) {
-    if (mcKindOf(x) !== 'pickling') return;
-    parseProdPaste(mcWaText(x), prodCtx()).forEach(function(xm) { xm.read.items.forEach(function(it) { if (it.kind === 'pickled' && it.time && it.clientId != null) later.push({ key: prodResentKey(it), at: mcMin(x) }); }); });
+  after.forEach(function(o) {
+    if (mcKindOf(o.x) !== 'pickling') return;
+    parseProdPaste(mcWaText(o.x), prodCtx()).forEach(function(xm) { later = later.concat(prodLaterWhole(xm.read.items, o.min)); });
   });
   if (later.length) prodDropResent(m, later);
 }
@@ -187,6 +192,8 @@ function mcReadProd(rec, o) {
     o.sum = { clients: [], NOS: 0, KG: 0 };
     return;
   }
+  // Its only load sent again whole later: said so, not "no load" (the later message saves it).
+  if (!items && msgs.some(function(m) { return (m.read.notes || []).some(function(n) { return n.resent; }); })) { o.blocked = 'Its load was sent again later, whole: saved from that message.'; return; }
   if (!items) { o.blocked = 'Its reader found no load, run or cut in it: open it in Messages.'; return; }
   o.day = msgs[0].read.date || o.day;
   var res = prodReviewResolve({ msgs: msgs, choices: {} }), saving = 0;

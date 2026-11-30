@@ -133,7 +133,10 @@ shapes read wrong now read as corrected (P289; every example below is made up):
   same hand's pickling message just before it that have none, within fifteen minutes (`prodPairLineAlone`; `mcLaterSame` in Messages),
   each said amber to confirm; the line had been lost. **A load sent again whole**: a load written with no client or no time ("…
   PICKLING TIME 9:30 AM / HOOK--900 nos", nothing under it) that the same hand sends again that day with both is read once, from the
-  later message; the first copy is left out and said (`prodPairResent`). Picked by hand, it would have counted twice. **A dash run
+  later message; the first copy is left out and said (`prodPairResent`). Picked by hand, it would have counted twice. The same load
+  is the same part as written (its gauge kept), count, unit and day, the same client where the first copy names one and the same
+  time where it has one; one later copy answers one earlier copy; a message set aside, a repeat or one kept to learn from answers
+  none (`mcLaterSame`). A whole load whose copy with no time was saved before is said amber, not left out (`prodResentSaved`). **A dash run
   of any length** between a part and its figure ("9102-4417----80 kg") ends the part; three were taken, and the part kept the
   fourth. Set against the export to 30 Nov: three more parts lose a trailing dash; nothing else read differently.
 - **The loads a first reading missed** (the owner, 28 Nov 2026: *"Yes, update the reader too"*; Production → More → *Loads the reader

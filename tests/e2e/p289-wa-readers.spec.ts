@@ -549,4 +549,51 @@ BRIGHTNER NIGHT USE 2 LTR MORNING USE 2 LTR`)}).lines.map(function(l){ return [l
     const got = await ev(page, `S.production.entries.filter(function(e) { return e.kind === 'pickled'; }).map(function(e) { return [e.part, e.qty, e.time, e.dest || null]; }).sort()`);
     expect(got).toEqual([['4417-9102', 80, '14:00', 'barrel'], ['BOLT', 500, '14:00', 'barrel'], ['HOOK (60X40X2)', 900, '10:00', 'barrel'], ['RING', 300, '09:30', 'vat-a1']]);
   });
+
+  test('the 30 Nov review’s cases: a load sent again matched on client, gauge, time and day, once; Messages’ order and set-aside messages; stock wraps', async ({ page }) => {
+    await load(page);
+    const wa = (at: string, text: string, who = 'Pickler', dmy = D.dmy) => `${dmy}, ${at} - ${who}: ${text}`;
+    const parts = async (chat: string) => (await read(page, chat)).map(m => m.items.filter(i => i.kind === 'pickled').map(i => [i.clientId, i.part, i.qty, i.time]));
+    // Another client's, another gauge's, another time's load is not the same load; a later copy answers one earlier copy only;
+    // a later copy on another day answers none.
+    expect(await parts([wa('9:40 am', 'NOVA CLAMPS\nRING--300 nos\nPICKLING TIME 9:30 AM\nPIN--40 nos'), wa('1:00 pm', 'KESTREL\nPIN--40 NOS\nPICKLING TIME 12:30 PM')].join('\n')))
+      .toEqual([[[11, 'RING', 300, '09:30'], [11, 'PIN', 40, null]], [[13, 'PIN', 40, '12:30']]]);
+    const gauge = await parts([wa('9:40 am', 'RING 52X64(20X5)--500 nos\nPICKLING TIME 9:30 AM'), wa('1:00 pm', 'NOVA CLAMPS\nRING 52X64(25X5)--500 NOS\nPICKLING TIME 9:30 AM')].join('\n'));
+    expect(gauge[0]).toEqual([[null, 'RING 52X64(20X5)', 500, '09:30']]);
+    const twice = await read(page, [wa('9:40 am', 'NOVA CLAMPS\nRING--300 nos\nPICKLING TIME 9:30 AM\nPIN--40 nos\nPIN--40 nos'), wa('1:00 pm', 'NOVA CLAMPS\nPIN--40 NOS\nPICKLING TIME 12:30 PM')].join('\n'));
+    expect(twice[0].items.filter(i => i.part === 'PIN').length).toBe(1);
+    expect(twice[0].notes.filter(n => /^Sent again/.test(n)).length).toBe(1);
+    const other = await read(page, [wa('9:40 am', 'NOVA CLAMPS\nRING--300 nos\nPICKLING TIME 9:30 AM\nPIN--40 nos'), wa('1:00 pm', `${D0.dmy}\nNOVA CLAMPS\nPIN--40 NOS\nPICKLING TIME 12:30 PM`)].join('\n'));
+    expect(other[0].items.map(i => [i.part, i.date])).toEqual([['RING', D.iso], ['PIN', D.iso]]);
+    // A client written before the part with a long dash run is still the client.
+    const lead = await read(page, wa('9:40 am', 'NOVA----PIN--40 nos\nPICKLING TIME 9:30 AM'));
+    expect(lead[0].items.map(i => [i.clientId, i.part])).toEqual([[11, 'PIN']]);
+    // Messages reads each message on its own: a load sent again in a message set aside is not taken from the first; a line sent
+    // after two messages of the same minute is the later one's; a message whose only load was sent again says so.
+    const chat = [
+      wa('9:40 am', 'PIN--40 nos\nPICKLING TIME 9:30 AM'),
+      wa('1:00 pm', 'NOVA CLAMPS\nPIN--40 NOS\nPICKLING TIME 9:30 AM'),
+      wa('3:00 pm', 'NOVA CLAMPS\nBOLT--500 NOS\nPickling time 2:00pm'),
+      wa('3:00 pm', 'KESTREL\nNUT--80 kg\nPickling time 2:30pm'),
+      wa('3:01 pm', 'For barrel'),
+    ].join('\n');
+    const got = await ev(page, `(function(){
+      msgIngest(relaySplit(${JSON.stringify(chat)}), 'zip', 'IMP-P289-R');
+      var st = S.messages, by = function(s) { return st.filter(function(m) { return m.text.indexOf(s) >= 0; })[0]; };
+      var one = function(rec) { var ms = parseProdPaste(mcWaText(rec), prodCtx()); mcLaterSame(rec, ms[0]); return ms[0].read.items.map(function(it) { return [it.part, it.dest || null]; }); };
+      var first = mcRead(by('PIN--40 nos')).blocked;
+      by('PIN--40 NOS').status = 'skipped';
+      return { first: first, set: one(by('PIN--40 nos')), bolt: one(by('BOLT--500')), nut: one(by('NUT--80')) };
+    })()`) as any;
+    expect(got.first).toBe('Its load was sent again later, whole: saved from that message.');
+    expect(got.set).toEqual([['PIN', null]]);
+    expect(got.bolt).toEqual([['BOLT', null]]);
+    expect(got.nut).toEqual([['NUT', 'barrel']]);
+    // Stock: a wrap of the working, a time of day, a bath or the item's own name stays the line above's; an unnumbered line between
+    // two numbered ones never takes a number already used.
+    for (const w of ['TODAY USE 20 LTR', 'NOON USE 20 LTR', 'AT 9 AM USE 20 KG', 'REMAINING 40 LTR', 'GRAND TOTAL 300 KG', 'VA2 20 KG', 'BARRAL 20 KG', 'ACID USE 20 LTR']) {
+      expect(await ev(page, `parseStockMessage(${JSON.stringify('1) ACID 60 LTR\n' + w)}).lines.length`), w).toBe(1);
+    }
+    expect(await ev(page, `parseStockMessage(${JSON.stringify('1) BRIGHTNER 80 LTR\nSODA 5 KG\n2) ACID 40 LTR')}).lines.map(function(l) { return l.n; })`)).toEqual([1, 2]);
+  });
 });

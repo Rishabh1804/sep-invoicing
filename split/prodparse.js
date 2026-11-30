@@ -1405,31 +1405,27 @@ function prodPairLineAlone(msgs) {
     }
   });
 }
-/* A pickled load written with no time or no client, under no incoming head, sent again later that day by the same hand with both:
-   the first copy is left out, said, and the load is read once, from the later message. Picked by hand, the first copy would have
-   counted it twice. (Under an incoming head such a load has arrived and waits: parsePickling's flushOpen.) */
+/* A pickled load written with no time or no client, under no incoming head, that the same hand sends again later that day with
+   both: both are kept, and the first copy is said amber (owner, 30 Nov 2026: warn, never leave out), for the owner to check. (Under an incoming head such a load has arrived and waits: parsePickling's flushOpen.) */
 // The part as written, its gauge kept (a part may be priced by gauge), the count, the unit and the day.
 function prodResentKey(it) { return [rateKey(String(it.part || '').replace(/[×✕]/g, 'X')), it.qty, it.unit || '', it.date || ''].join('|'); }
-/* `later`: { key, clientId, time, at, used } for each whole pickled load sent after, one-to-one: a later copy answers one earlier
+/* `later`: { key, clientId, time, at, used } for each whole pickled load sent after, one-to-one: a later copy marks one earlier
    copy, never two. The first copy's client, where it has one, and its time, where it has one, must be the later copy's. */
-function prodDropResent(m, later) {
-  var keep = [];
+function prodMarkResent(m, later) {
   (m.read.items || []).forEach(function(it) {
-    var hit = null;
     // The first copy: a written count, and either no pickling time written at all (never a time written and not read) or a time
     // and no client.
     var noTime = !it.time && it.issues.some(function(x) { return x.code === 'notime'; });
-    if (it.kind === 'pickled' && it.qty != null && (noTime || (it.time && it.clientId == null))) {
-      var k = prodResentKey(it);
-      hit = later.filter(function(x) {
-        return !x.used && x.key === k && (it.clientId == null || x.clientId === it.clientId) && (!it.time || x.time === it.time);
-      })[0] || null;
-    }
-    if (!hit) { keep.push(it); return; }
+    if (it.kind !== 'pickled' || it.qty == null || !(noTime || (it.time && it.clientId == null))) return;
+    if (it.issues.some(function(x) { return x.code === 'resent'; })) return;
+    var k = prodResentKey(it);
+    var hit = later.filter(function(x) {
+      return !x.used && x.key === k && (it.clientId == null || x.clientId === it.clientId) && (!it.time || x.time === it.time);
+    })[0];
+    if (!hit) return;
     hit.used = true;
-    (m.read.notes = m.read.notes || []).push({ n: it.n, raw: it.raw, resent: true, text: 'Sent again' + (hit.at != null ? ' at ' + relayClockLabel(hit.at) : ' later') + ' with ' + (it.time ? 'its client' : 'its time') + ': read there, not here' });
+    it.issues.push({ tone: 'amber', code: 'resent', text: 'May be the load sent again' + (hit.at != null ? ' at ' + relayClockLabel(hit.at) : ' later') + ' with ' + (it.time ? 'its client' : 'its time') + ': both are kept. Check it is not the same load counted twice.' });
   });
-  m.read.items = keep;
 }
 function prodLaterWhole(items, at) {
   return items.filter(function(it) { return it.kind === 'pickled' && it.time && it.clientId != null; })
@@ -1441,7 +1437,7 @@ function prodPairResent(msgs) {
   for (var mi = msgs.length - 1; mi >= 0; mi--) {
     var m = msgs[mi];
     var mine = later.filter(function(x) { return x.sentOn === m.sentOn && x.sentBy === (m.sentBy || ''); });
-    if (mine.length) prodDropResent(m, mine);
+    if (mine.length) prodMarkResent(m, mine);
     prodLaterWhole(m.read.items, m.sentAt).forEach(function(x) { x.sentOn = m.sentOn; x.sentBy = m.sentBy || ''; later.push(x); });
   }
   prodResentSaved(msgs);

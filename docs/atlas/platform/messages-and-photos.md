@@ -36,9 +36,9 @@ the last message of each kind the book holds). P253–P256.
   cut (`mcCutBefore`); with no cut before it, stored or sent, it is not offered (*No cut before it to close*). It had been listed
   as a message with nothing in it, and the cut saved still open. P289.
 - **30 Nov 2026.** A pickling message read on its own takes **a line sent alone** just after it by the same hand ("For barrel",
-  sorted *a line sent alone: the line of the pickling message just before it*), and leaves out **a load it lists with no time or no
+  sorted *a line sent alone: the line of the pickling message just before it*), and says amber **a load it lists with no time or no
   client that a later message of that hand lists whole** (`mcLaterSame`; Production's `prodPairLineAlone`, `prodPairResent`; here
-  two earlier messages can each lose their copy to one later load). A load after an incoming block's time is an arrival, not this. A roll
+  two earlier messages can each be marked against one later load). Nothing is left out: the owner checks, and unticks the message where the load is the same. A load after an incoming block's time is an arrival, not this. A roll
   that names no one and says *ALL OUT* reads *all out at 5 PM*, not *0 present* (the time written, or 5 PM where none is; never
   where a name on it was not matched). Saved, it moves the out-time of the day's marks the in-time roll made, and makes none. "DD/MM/YY/ SUNDAY / ---CLOSE---" is sorted *a dated
   notice that the plant is off*. P289.

@@ -156,7 +156,7 @@ function mcTimeAlone(rec, m) {
   m.read.notes = hit.read.notes;
 }
 /* The same hand's messages of that day, sent after this one: a line sent alone just after it (prodPairLineAlone), and a load it
-   lists with no client or no time that a later message lists whole (prodPairResent). Read here as a paste of both is read. */
+   lists with no client or no time that a later message lists whole (prodPairResent), said amber. Read here as a paste of both is. */
 function mcLaterSame(rec, m) {
   if (!m || m.kind !== 'pickling') return;
   // After this one: a later minute, or the same minute and further down the store (the export's order). A message set aside, a
@@ -174,7 +174,7 @@ function mcLaterSame(rec, m) {
     if (mcKindOf(o.x) !== 'pickling') return;
     parseProdPaste(mcWaText(o.x), prodCtx()).forEach(function(xm) { later = later.concat(prodLaterWhole(xm.read.items, o.min)); });
   });
-  if (later.length) prodDropResent(m, later);
+  if (later.length) prodMarkResent(m, later);
 }
 function mcReadProd(rec, o) {
   var msgs = parseProdPaste(mcWaText(rec), prodCtx()), items = 0;
@@ -193,8 +193,6 @@ function mcReadProd(rec, o) {
     o.sum = { clients: [], NOS: 0, KG: 0 };
     return;
   }
-  // Its only load sent again whole later: said so, not "no load" (the later message saves it).
-  if (!items && msgs.some(function(m) { return (m.read.notes || []).some(function(n) { return n.resent; }); })) { o.blocked = 'Its load was sent again later, whole: saved from that message.'; return; }
   if (!items) { o.blocked = 'Its reader found no load, run or cut in it: open it in Messages.'; return; }
   o.day = msgs[0].read.date || o.day;
   var res = prodReviewResolve({ msgs: msgs, choices: {} }), saving = 0;

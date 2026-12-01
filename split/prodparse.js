@@ -28,7 +28,7 @@ function prodHhmm(min) { return min == null ? null : relayHhmm(min); }
    with no header is one message, dated by the caller (today, and said so). */
 function prodSplit(text) {
   var msgs = [], cur = null;
-  String(text || '').replace(/\r/g, '').replace(/‎|‏/g, '').split('\n').forEach(function(line) {
+  relayWaYear(String(text || '').replace(/\r/g, '').replace(/‎|‏/g, '')).split('\n').forEach(function(line) {
     var wa = line.match(PROD_WA_RE);
     if (wa) {
       var a = +wa[1], b = +wa[2], h = +wa[4] % 12, ap = /p/i.test(wa[6] || '') ? 12 : 0;
@@ -168,7 +168,12 @@ function prodReadItem(line, idx) {
   s = s.replace(/(\d{2,3}\s*X\s*\d{2,3})\s*=\s*(\d{2}\s*X\s*\d{1,2})\s*=\s*(\d+(?:\.\d+)?)/i, '$1($2)--$3');
   // "52+10×64=(20×5)=120 NOS", "48×57=(20×5)75 NOS" (28 Nov 2026): an "=" before the gauge's bracket is no part of the size.
   s = s.replace(/(\d)\s*=\s*\(/g, '$1(').replace(/\)\s*=\s*(?=\d)/g, ') ');
+  // "52+10X64(20+5)--140 NOS" (1 Dec 2026): a gauge's bracket written with "+" for its "×" (two digits, then one, after a size)
+  // is the gauge, said amber. The part had kept "(20+5)" and had no gauge, where a part may be priced by its gauge.
+  var gp = /\(\s*(\d{2})\s*\+\s*(\d)\s*\)/.exec(s), gaugeSlip = null;
+  if (gp && /\d\s*X\s*\d/i.test(s.slice(0, gp.index))) { gaugeSlip = gp[0]; s = s.slice(0, gp.index) + '(' + gp[1] + 'X' + gp[2] + ')' + s.slice(gp.index + gp[0].length); }
   var out = { part: '', gauge: '', qty: null, unit: null, qty2: null, unit2: null, qtySrc: null, rework: false, dots: false };
+  if (gaugeSlip) out.gaugeSlip = gaugeSlip;
   if (/\bre[-\s]*(work|pickl|plat)/i.test(s)) out.rework = true;
   var toks = [], m;
   PROD_QTY_TOKEN_RE.lastIndex = 0;
@@ -591,6 +596,7 @@ function prodItemRecord(it, group, raw, n, date, noDate) {
   rec.clientHow = how || '';
   if (rec.clientId == null) rec.issues.push({ tone: 'red', code: 'client', text: rec.client ? '"' + rec.client + '" is not a client in the book. Pick the client, or keep it as written.' : 'No client written above this line. Pick the client.' });
   else if (how === 'read-as') rec.issues.push({ tone: 'amber', code: 'readas', text: '"' + rec.client + '" read as ' + rec.clientName + '.' });
+  if (it.gaugeSlip && it.gauge) rec.issues.push({ tone: 'amber', code: 'gaugeplus', text: 'The gauge is written ' + it.gaugeSlip + ': read as ' + it.gauge.replace('X', '×') + '.' });
   if (it.qty != null && (!it.unit || it.unitGuess)) rec.issues.push({ tone: 'amber', code: 'unit', text: 'No unit written: ' + it.qty + ' read as ' + (it.unit === 'KG' ? 'kg' : 'pieces') + '.' });
   if (it.dots) rec.issues.push({ tone: 'info', code: 'dots', text: 'Quantity left as dots in the message.' });
   if (!it.part) rec.issues.push({ tone: 'info', code: 'nopart', text: 'No part named: counted for the client, in no part\u2019s figures.' });

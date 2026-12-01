@@ -298,6 +298,26 @@ function relayMatchName(words, idx, loose) {
 /* The minute a WhatsApp header says the message was sent ("02/10/26, 8:50 am - …" is 530), or null: prodSplit's reading.
    The header line itself is not kept with a roll, so this is how the roll remembers when it came (Today reads it). */
 var RELAY_WA_AT_RE = /^\s*\[?\d{1,2}\/\d{1,2}\/\d{2,4},?\s+(\d{1,2}):(\d{2})(?::\d{2})?\s*([AaPp]\.?[Mm]\.?)?/;
+/* Messages copied on the phone come with no year: "[05/01, 8:12 am] Name: text" (owner's paste, 1 Dec 2026). Each such line is
+   given the export's shape ("05/01/2026, 8:12 am - Name: text"), day first as the phone writes it, so every reader that splits a
+   paste reads it. The year is this one, or the last where that day has not come yet (a paste in January of December's messages).
+   A whole paste of them had read as one message, the rolls' names as parts. */
+var RELAY_WA_NOYEAR_RE = /^(\s*)\[(\d{1,2})\/(\d{1,2}),\s+(\d{1,2}:\d{2}(?::\d{2})?\s*(?:[AaPp]\.?[Mm]\.?)?)\]\s*(?=[^:\n]{1,40}:)/;
+function relayWaYear(text, today) {
+  var s = String(text == null ? '' : text);
+  if (s.indexOf('[') < 0) return s;
+  today = today || (typeof localDateStr === 'function' ? localDateStr() : isoOf(new Date()));
+  return s.split('\n').map(function(line) {
+    var m = line.match(RELAY_WA_NOYEAR_RE);
+    if (!m) return line;
+    var d = +m[2], mo = +m[3];
+    if (mo > 12 && d <= 12) { var x = d; d = mo; mo = x; }
+    var y = +today.slice(0, 4), iso = isoFromDmy(d, mo, y);
+    if (!iso) return line;
+    if (iso > isoAddDays(today, 1)) y--;
+    return m[1] + String(d).padStart(2, '0') + '/' + String(mo).padStart(2, '0') + '/' + y + ', ' + m[4].trim() + ' - ' + line.slice(m[0].length);
+  }).join('\n');
+}
 function relaySentAt(line) {
   var t = String(line || '').match(RELAY_WA_AT_RE);
   if (!t || +t[1] > 23 || +t[2] > 59) return null;
@@ -308,7 +328,7 @@ function relaySentAt(line) {
    pasted without one: a part of it handed to another screen goes with who sent it and when (relayStockParts). */
 function relaySplit(text) {
   var msgs = [], cur = null;
-  String(text || '').replace(/\r/g, '').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').split('\n').forEach(function(line) {
+  relayWaYear(String(text || '').replace(/\r/g, '').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')).split('\n').forEach(function(line) {
     var wa = line.match(RELAY_WA_RE);
     if (wa) {
       var a = +wa[1], b = +wa[2];
@@ -658,6 +678,13 @@ function parseRelayRoll(text, roster, sentOn, opts) {
     }
     // "GENERAL RING 260 NOS" (as a roll of 23 Nov 2026 wrote a client's work) is work, not the general shift's heading: a line with a
     // count or a weight heads nothing, wherever it stands. It had closed the night above it as an 8:30-to-5 slot.
+    // "NEXT DAY A SHIFT & GENERAL SHIFT" (1 Dec 2026): a line about another day is a note of this roll, never one of its
+    // slot headings. It had read as the 8:30 shift's heading, and names written under it would have stood that shift.
+    if (!numbered && !hit && /^[\s\-_=*.]*(?:next\s*day|tomorrow|kal\s)/i.test(bare)) {
+      ln.role = 'note'; ln.read = 'A note about the next day';
+      day(st.iso).notes.push(bare);
+      return;
+    }
     var isHeaderish = !numbered && !hit && !/\d\s*(?:nos|no|pcs|pc|kgs?)\b/i.test(bare) && relaySlotOrArea(bare);
 
     if (!hit && !numbered && isHeaderish) {

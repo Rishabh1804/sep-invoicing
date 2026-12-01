@@ -669,7 +669,7 @@ function updateStockBadge() {
 /* The relay's fingerprint over the text without its WhatsApp lines, so the message copied with or without them is one
    message. Marked 'h' as every stock message saved before it was, and equal to those to the character. */
 function stockHash(text) {
-  var body = String(text || '').split('\n').map(function(l) { var m = l.match(RELAY_WA_RE); return m ? m[5] : l; }).join(' ');
+  var body = relayWaYear(String(text || '')).split('\n').map(function(l) { var m = l.match(RELAY_WA_RE); return m ? m[5] : l; }).join(' ');
   return 'h' + relayHash(body).slice(1);
 }
 /* A line's other spellings, whole names only: a string there (from a file) matched any fragment of itself. */

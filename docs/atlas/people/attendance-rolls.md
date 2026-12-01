@@ -3,8 +3,8 @@ subject: "Attendance: rolls from WhatsApp, the register, paper, needed per shift
 domain: people
 modules: [split/attreg.js, split/attsheet.js, split/relay.js, split/staff.js]
 specs: []
-tests: [P43, P96, P98, P161, P207, P221, P251, P272, P289]
-updated: 2026-11-25 (the stock in a roll, the night under it, numbering marks: P289); 2026-11-17 (the register's cell: Enter, or one press of Next day, goes on to the next day, P272)
+tests: [P43, P96, P98, P161, P207, P221, P251, P272, P289, P291]
+updated: 2026-12-01 (a line about the next day: P291); 2026-11-25 (the stock in a roll, the night under it, numbering marks: P289); 2026-11-17 (the register's cell: Enter, or one press of Next day, goes on to the next day, P272)
 ---
 
 ### Attendance rolls from WhatsApp
@@ -203,3 +203,5 @@ From every roll in the group's export (P289; the production side is `docs/atlas/
 - **A hand named twice under one heading** is said, amber: one of the two may be someone else (a 6 AM block of four named one hand
   twice, and the fourth was booked to 8:30).
 - **A line with a count or a weight** ("GENERAL RING 260 NOS") is never a slot heading, wherever it stands.
+- **A line about the next day** ("NEXT DAY A SHIFT & GENERAL SHIFT", 1 Dec 2026) is a note of the roll, kept with its
+  notes, never one of its slot headings: it had read as the 8:30 shift's heading. P291.

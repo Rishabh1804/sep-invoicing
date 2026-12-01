@@ -3,8 +3,8 @@ subject: "WhatsApp messages, photos and the Tata release read by Claude"
 domain: platform
 modules: [split/msgconfirm.js, split/msgprofile.js, split/msgstore.js, split/msgview.js, split/photoread.js, split/scanner.js, split/tatarelease.js, split/wazip.js]
 specs: [docs/MESSAGES.md]
-tests: [P253, P256, P257, P263, P288, P289]
-updated: 2026-11-28 (a roll's work saved with it, a pickling time sent alone: P289); 2026-11-25 (the stock in a roll saved with it, a power back on its own: P289); 2026-11-23 (a coded sheet photographed again replaces its earlier reading, P288); 2026-11-11 (moved verbatim from CLAUDE.md)
+tests: [P253, P256, P257, P263, P288, P289, P291]
+updated: 2026-12-01 (messages copied on the phone, no year: P291); 2026-11-28 (a roll's work saved with it, a pickling time sent alone: P289); 2026-11-25 (the stock in a roll saved with it, a power back on its own: P289); 2026-11-23 (a coded sheet photographed again replaces its earlier reading, P288); 2026-11-11 (moved verbatim from CLAUDE.md)
 ---
 
 ### WhatsApp messages: kept, read, confirmed
@@ -35,6 +35,10 @@ the last message of each kind the book holds). P253–P256.
   ticked with the cut it closes and saved with it; with a cut saved in an earlier check and still open that day, it closes that
   cut (`mcCutBefore`); with no cut before it, stored or sent, it is not offered (*No cut before it to close*). It had been listed
   as a message with nothing in it, and the cut saved still open. P289.
+- **Messages copied on the phone** (the owner's paste, 1 Dec 2026; `relayWaYear`, relay.js): several messages copied in WhatsApp
+  come as "[dd/mm, h:mm am] Name: text", with no year. Each such line is given the export's shape before a paste is split
+  (`relaySplit`, `prodSplit`, the stock reader), day first; the year is this one, or the last where that day has not come yet. A
+  paste of nine had read as one pickling message, the rolls' names as parts. P291.
 - **The work written into a roll** (28 Nov 2026; `mcRollWork`) is read as Production reads a pasted roll, said on the roll's row
   (*Work: N loads, saved with the roll*) and saved with it; a load with a question leaves the work to its review, the roll saved, said
   once on the done screen (`data-mc-work-left`). It had never been saved from here. **A pickling time sent alone** ("Pickling time

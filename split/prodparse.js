@@ -790,7 +790,7 @@ function parseBarrelBatches(msg, ctx, lines, opts) {
             recs.push(nr);
             return;
           }
-          // "DELTA 310 NOS ANCHOR BKT": with nothing between the client and its count, a part written after the count is the part
+          // "DELTA 310 NOS FLAT BKT": with nothing between the client and its count, a part written after the count is the part
           // (not a line, a rework or a barrel word).
           if (!it.part && it.clientId != null && it.qty != null) {
             var aq = /\d+(?:\.\d+)?\s*(?:nos|no|pcs|kgs?)\b\.?\s*(.*)$/i.exec(c), w = aq ? aq[1].replace(PROD_LINE_END_RE, '').replace(/\b(?:re[-\s]*\w+|done|b[ae]r+[ae]*l+s?)\b/gi, '').replace(/\s+/g, ' ').trim() : '';
@@ -802,7 +802,7 @@ function parseBarrelBatches(msg, ctx, lines, opts) {
     }
     // "2) 11:10 AM UNLOAD" over "DELTA RING 85 NOS" (owner, 25 Nov 2026): an unload time alone on its line with nothing above
     // it waiting is the time of the batches written under it, up to the next unload. Those had taken the next batch's time.
-    // "60 CD 27 KG 3 HOL 19 KG DELTA": a client written after the last figure is the client of the line's batches that name none.
+    // "60 CD 27 KG 4 PIN 19 KG DELTA": a client written after the last figure is the client of the line's batches that name none.
     var tailC = text && /\d\s*(?:nos|no|pcs|kgs?)\b\.?\s+([A-Za-z][A-Za-z .&]{2,})$/i.exec(text), tailHit = tailC ? prodMatchClient(tailC[1].trim(), ctx.clients) : null;
     if (tailHit) recs.forEach(function(r) {
       if (r.clientId != null && !r._carried) return;
@@ -891,7 +891,7 @@ function parseProductionList(msg, ctx) {
 /* ---------- The supervisor's day on the lines (26 Nov 2026) ----------
    "OPENING TIME 7:10 AM PICKLING VAT A 1" heads a line's work from when it opened; a client written alone ("NOVA RING") heads the
    lines under it, with its part's family; a line holds several loads, each a size and its count ("52×64(20×5)=120 NOS 48×57=(20×5)=75
-   NOS"), a client written with its own load ("KILO L BKT TIMING 9:05 AM 140NOS") is that load's alone, with its own time, and a word
+   NOS"), a client written with its own load ("KILO D BKT TIMING 9:05 AM 140NOS") is that load's alone, with its own time, and a word
    after the last count is the family of that line's sizes. "1 ROUND 12 MINUTE" is how long a round takes: said, never counted. Every
    load is a run on its line, from the line's opening (or its own time), basis relay; a load with no line written is asked. */
 function parseVatOpening(msg, ctx, opts) {
@@ -1184,7 +1184,7 @@ function prodFromRoll(msg, ctx) {
     var lineOwnHint = null, llm = line.match(new RegExp('^\\s*(' + PROD_LINE_TOKEN + ')\\s*[-–:]+\\s*(?=\\S)', 'i'));
     if (llm && prodLineOfToken(llm[1])) { lineOwnHint = prodLineOfToken(llm[1]); line = line.slice(llm[0].length); }
     var it = prodReadItem(line, ctx.clients);
-    // A family over sizes only when the line under it is a size ("52×64…", "84+10×94…"), never a figure ("1200+240 NOS").
+    // A family over sizes only when the line under it is a size ("52×64…", "52+10×64…"), never a figure ("1200+240 NOS").
     if (segs.length === 1 && it.clientId != null && it.qty == null && it.part && /^[A-Za-z][A-Za-z .]*$/.test(it.part) && /^\s*\(?\d+(?:\s*\+\s*\d+)?\s*X\s*\d/.test(nextNote.replace(/[×✕xX]/g, 'X'))) {
       group = { client: it.client, clientId: it.clientId, clientName: it.clientName, how: it.clientHow }; family = it.part;
       return;

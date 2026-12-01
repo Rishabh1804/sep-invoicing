@@ -25,7 +25,7 @@ const CLIENTS = [
   { id: 11, name: 'NOVA CLAMPS PVT. LTD.', billingMode: 'piece', gstType: 'intra', gstin: '', address: '' },
   { id: 12, name: 'DURGA AUTO', billingMode: 'kg', gstType: 'intra', gstin: '', address: '' },
   { id: 13, name: 'KESTREL INDUSTRIES', billingMode: 'kg', gstType: 'intra', gstin: '', address: '' },
-  { id: 14, name: 'GENERAL FORGE CORPORATION', billingMode: 'kg', gstType: 'intra', gstin: '', address: '' },
+  { id: 14, name: 'ORBIT FORGE CORPORATION', billingMode: 'kg', gstType: 'intra', gstin: '', address: '' },
 ];
 const STAFF = [
   { id: 1, name: 'Alfa Oraon', comp: 'monthly', dayRate: 520, area: 'vat-a1', onFloor: true, active: true },
@@ -132,7 +132,7 @@ test.describe('P289: the WhatsApp readers against the owner’s export', () => {
   test('a numbered barrel list: its numbers are no part, a time alone heads the batches under it', async ({ page }) => {
     await load(page);
     const m = await read(page, `${D.dmy}, 4:05 pm - Supervisor: ${D.dmy}/ BERRAL UPDATED
-1) UNLOAD TIME 8:50 AM GENERAL 60 CD 38 KG
+1) UNLOAD TIME 8:50 AM ORBIT 60 CD 38 KG
 2) 11:10 AM UNLOAD
 NOVA CLAMP 85 NOS
 3) 12:20 PM UNLOAD
@@ -171,7 +171,7 @@ ${D.dmy}/
 2) ECHO
 EXTRA 20 HOURS
 ------WORK-----
-GENERAL RING 260 NOS`, D.iso, 600);
+MORNING RING 260 NOS`, D.iso, 600);
     const day = r.days.find(x => x.d === D.iso)!;
     expect(r.issues.filter(i => i.startsWith('red:'))).toEqual([]);
     expect(r.issues.some(i => i.startsWith('amber:Bravo Munda is named twice'))).toBe(true);
@@ -180,7 +180,7 @@ GENERAL RING 260 NOS`, D.iso, 600);
     // EXTRA6 is 6 hours on the 6 AM block; the night under the stock is read, out at 6 AM the next day, with its 20 hours.
     expect(day.extra).toContain('block|6|06:00|08:30|Bravo+Charlie');
     expect(day.extra.some(x => x.startsWith('block|20|20:00|06:00|Charlie+Echo'))).toBe(true);
-    // "GENERAL RING 260 NOS" under the work is a note, never a slot heading.
+    // "MORNING RING 260 NOS" under the work is a note, never a slot heading.
     expect(r.lines[r.lines.length - 1]).toBe('note:');
   });
 
@@ -256,22 +256,22 @@ GENERAL RING 260 NOS`, D.iso, 600);
 
   test('the supervisor’s day on the lines (26 Nov 2026): an opening time a line, several sizes a line, a load’s own time, rounds said; the barrel’s out and in', async ({ page }) => {
     await load(page);
-    const vat = `${D.dmy}, 10:10 am - Supervisor: OPENING TIME 7:10 AM PICKLING VAT A 1\nNOVA RING\n52×64(20×5)=120 NOS 48×57=(20×5)=75 NOS 47×53(20×5) 90 NOS \nKESTREL L BKT TIMING 9:05 AM 140NOS \n61×70(25×5)=88 NOS 58×66(25×5) 64 NOS SLEEVE 1 ROUND\n12 MINUTE\n------------------------------------\n\n-----VAT A 2-----\nOPENING TIME 9:40 AM DURGA AUTO \n7313- Z BKT 520 NOS 1ROUND 20 MINUTE`;
+    const vat = `${D.dmy}, 10:14 am - Supervisor: OPENING TIME 7:10 AM PICKLING VAT A 1\nNOVA RING\n52×64(20×5)=120 NOS 48×57=(20×5)=75 NOS 47×53(20×5) 90 NOS \nKESTREL D BKT TIMING 9:05 AM 140NOS \n61×70(25×5)=88 NOS 58×66(25×5) 64 NOS SLEEVE 1 ROUND\n12 MINUTE\n------------------------------------\n\n-----VAT A 2-----\nOPENING TIME 9:40 AM DURGA AUTO \n7313- K BKT 520 NOS 1ROUND 20 MINUTE`;
     expect(await ev(page, `msgSort({ text: ${JSON.stringify(vat.replace(/^.*?Supervisor: /, ''))} }).kind`)).toBe('production');
     let m = await read(page, vat);
     expect(m[0].kind).toBe('production');
     expect(m[0].items.map(i => [i.kind, i.dest || null, i.time, i.clientId, i.part, i.qty])).toEqual([
       ['plated', null, '07:10', 11, 'RING 52X64(20X5)', 120], ['plated', null, '07:10', 11, 'RING 48X57(20X5)', 75], ['plated', null, '07:10', 11, 'RING 47X53(20X5)', 90],
-      ['plated', null, '09:05', 13, 'L BKT', 140], ['plated', null, '07:10', 11, 'SLEEVE 61X70(25X5)', 88], ['plated', null, '07:10', 11, 'SLEEVE 58X66(25X5)', 64],
-      ['plated', null, '09:40', 12, '7313- Z BKT', 520]]);
+      ['plated', null, '09:05', 13, 'D BKT', 140], ['plated', null, '07:10', 11, 'SLEEVE 61X70(25X5)', 88], ['plated', null, '07:10', 11, 'SLEEVE 58X66(25X5)', 64],
+      ['plated', null, '09:40', 12, '7313- K BKT', 520]]);
     expect(await ev(page, `parseProdPaste(${JSON.stringify(vat)}, prodCtx())[0].read.items.map(function(i){ return i.line; })`)).toEqual(['vat-a1', 'vat-a1', 'vat-a1', 'vat-a1', 'vat-a1', 'vat-a1', 'vat-a2']);
     expect(m[0].notes).toEqual(['A round takes 12 minutes on VAT A1: said, not counted', 'A round takes 20 minutes on VAT A2: said, not counted']);
 
     // The barrel's out is its unload, its in the load (counted when it comes out); a client after the figures is that line's.
-    const brl = `${D.dmy}, 10:19 am - Supervisor: BERRAL OUT TIME 8:50 AM DURGA AUTO 310 NOS ANCHOR BKT \n60 CD 27 KG 3 HOL 19 KG GENERAL\nIN TIME 9:05 AM\nNOVA C RING 240 NOS 2 BERRAL KESTREL 35 KG`;
+    const brl = `${D.dmy}, 10:19 am - Supervisor: BERRAL OUT TIME 8:50 AM DURGA AUTO 310 NOS FLAT BKT \n60 CD 27 KG 4 PIN 19 KG ORBIT\nIN TIME 9:05 AM\nNOVA C RING 240 NOS 2 BERRAL KESTREL 35 KG`;
     expect(await ev(page, `msgSort({ text: ${JSON.stringify(brl.replace(/^.*?Supervisor: /, ''))} }).kind`)).toBe('production');
     m = await read(page, brl);
-    expect(m[0].items.map(i => [i.clientId, i.part, i.qty, i.unit, i.to])).toEqual([[12, 'ANCHOR BKT', 310, 'NOS', '08:50'], [14, '60 CD', 27, 'KG', '08:50'], [14, '3 HOL', 19, 'KG', '08:50']]);
+    expect(m[0].items.map(i => [i.clientId, i.part, i.qty, i.unit, i.to])).toEqual([[12, 'FLAT BKT', 310, 'NOS', '08:50'], [14, '60 CD', 27, 'KG', '08:50'], [14, '4 PIN', 19, 'KG', '08:50']]);
     expect(m[0].notes.length).toBeGreaterThan(0);
     expect(m[0].notes.every(n => /^Loaded at 9:05 AM/.test(n))).toBe(true);
 
@@ -280,7 +280,7 @@ GENERAL RING 260 NOS`, D.iso, 600);
     expect(m[0].items.map(i => [i.clientId, i.qty, i.unit, i.to])).toEqual([[12, 310, 'NOS', '08:50'], [13, 45, 'KG', '10:30']]);
     m = await read(page, `${D.dmy}, 11:00 am - Pickler: NOVA CLAMPS\nRING--774 NOS VAT A2\nPICKLING TIME 9:40 AM`);
     expect(m[0].items[0]).toMatchObject({ part: 'RING', qty: 774, dest: 'vat-a2' });
-    m = await read(page, `${D.dmy}, 10:10 am - Supervisor: OPENING TIME 7:10 AM\nVAT A1\nNOVA RING\n52×64(20×5)=120 NOS\nZEPHYR CLAMP\n61×70(25×5)=88 NOS`);
+    m = await read(page, `${D.dmy}, 10:14 am - Supervisor: OPENING TIME 7:10 AM\nVAT A1\nNOVA RING\n52×64(20×5)=120 NOS\nZEPHYR CLAMP\n61×70(25×5)=88 NOS`);
     expect(m[0].items.map(i => [i.time, i.clientId, i.client, i.part, i.qty])).toEqual([['07:10', 11, 'NOVA', 'RING 52X64(20X5)', 120], ['07:10', null, 'ZEPHYR', 'CLAMP 61X70(25X5)', 88]]);
     // An undated roll whose head says "NO EXTRA" is still a roll.
     expect(await ev(page, `relayKind('IN TIME 7:00 NO EXTRA\\n1) ALFA')`)).toBe('in');

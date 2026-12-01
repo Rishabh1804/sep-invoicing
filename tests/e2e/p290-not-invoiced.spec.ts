@@ -35,12 +35,12 @@ test.describe('P290: a client not invoiced through the app', () => {
     expect(await ev(page, `(function(){ invoiceForm.clientId = 2; invoiceForm.editingId = 'INV-OLD'; var a = validateInvoiceKeyed().some(function(e){ return /set Not invoiced/.test(e.text); });
       invoiceForm.editingId = null; invoiceForm.reissue = { displayNumber: 'X/1' }; var b = validateInvoiceKeyed().some(function(e){ return /set Not invoiced/.test(e.text); }); invoiceForm.reissue = null; return [a, b]; })()`)).toEqual([false, false]);
     // Its pickled loads are never "with no open challan", and a challan photo is never read as its.
-    expect(await ev(page, `prodLoadNoChallan({ id: 'P1', kind: 'pickled', date: isoAddDays(localDateStr(), -5), clientId: 2, part: 'HOOK', qty: 60, unit: 'KG' })`)).toBe(false);
-    expect(await ev(page, `prodLoadNoChallan({ id: 'P2', kind: 'pickled', date: isoAddDays(localDateStr(), -5), clientId: 1, part: 'HOOK', qty: 60, unit: 'KG' })`)).toBe(true);
+    expect(await ev(page, `prodLoadNoChallan({ id: 'P1', kind: 'pickled', date: isoAddDays(localDateStr(), -5), clientId: 2, part: 'WASHER', qty: 35, unit: 'KG' })`)).toBe(false);
+    expect(await ev(page, `prodLoadNoChallan({ id: 'P2', kind: 'pickled', date: isoAddDays(localDateStr(), -5), clientId: 1, part: 'WASHER', qty: 35, unit: 'KG' })`)).toBe(true);
     expect(await ev(page, `_scanFindClient('KILO TRADERS')`)).toBe(null);
     // Read on the floor: the pickling hand's load is its, asked nothing.
-    const m = await ev(page, `parseProdPaste(${JSON.stringify('01/01/2026, 10:29 am - Pickler: KILO TRADERS\nHOOK--60 Kg\nPickling time 10:00 am\nFor Barrel')}, prodCtx())[0].read.items.map(function(i){ return [i.clientId, i.part, i.qty, i.issues.filter(function(x){ return x.tone === 'red'; }).length]; })`);
-    expect(m).toEqual([[2, 'HOOK', 60, 0]]);
+    const m = await ev(page, `parseProdPaste(${JSON.stringify('01/01/2026, 11:42 am - Pickler: KILO TRADERS\nWASHER--35 Kg\nPickling time 11:15 am\nFor VAT A2')}, prodCtx())[0].read.items.map(function(i){ return [i.clientId, i.part, i.qty, i.issues.filter(function(x){ return x.tone === 'red'; }).length]; })`);
+    expect(m).toEqual([[2, 'WASHER', 35, 0]]);
   });
 
   test('the invoice and the challan client searches leave it out; the client list says what it is', async ({ page }) => {

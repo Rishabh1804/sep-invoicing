@@ -42,11 +42,13 @@ export function okWorker(news: () => unknown, weather: () => unknown) {
     : c.path === '/health' ? { json: { ok: true, at: new Date().toISOString() } } : { status: 404, json: { error: 'not found' } };
 }
 
-/* The day the specs run on: today, else (on the 1st, when no month's figures are due yet) the 2nd; 10 AM, so a forecast's
-   afternoon is still ahead. The page's clock is pinned to it (setFixedTime) and every date below is built from it. */
+/* The day the specs run on: today, else (on the 1st, when no month's figures are due yet) the 2nd, and (from the 26th, 30 Nov 2026)
+   the 25th, so a spec that walks the clock on by two days or more stays in the month: P263's nine six-hour steps from the 30th had
+   run into the next month and counted its tries afresh. 10 AM, so a forecast's afternoon is still ahead. The page's clock is pinned
+   to it (setFixedTime) and every date below is built from it. */
 export function testDay(): string {
-  const t = todayIso();
-  return t.slice(8) === '01' ? t.slice(0, 8) + '02' : t;
+  const t = todayIso(), d = +t.slice(8);
+  return d === 1 ? t.slice(0, 8) + '02' : d > 25 ? t.slice(0, 8) + '25' : t;
 }
 export function testTime(day = testDay(), hh = '10:00'): Date { return new Date(day + 'T' + hh + ':00'); }
 export function isoOf(d: Date): string {

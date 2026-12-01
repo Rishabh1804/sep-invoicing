@@ -3,8 +3,8 @@ subject: "Attendance: rolls from WhatsApp, the register, paper, needed per shift
 domain: people
 modules: [split/attreg.js, split/attsheet.js, split/relay.js, split/staff.js]
 specs: []
-tests: [P43, P96, P98, P161, P207, P221, P251, P272, P289]
-updated: 2026-11-25 (the stock in a roll, the night under it, numbering marks: P289); 2026-11-17 (the register's cell: Enter, or one press of Next day, goes on to the next day, P272)
+tests: [P43, P96, P98, P161, P207, P221, P251, P272, P289, P291]
+updated: 2026-12-01 (a line about the next day: P291); 2026-11-25 (the stock in a roll, the night under it, numbering marks: P289); 2026-11-17 (the register's cell: Enter, or one press of Next day, goes on to the next day, P272)
 ---
 
 ### Attendance rolls from WhatsApp
@@ -203,3 +203,11 @@ From every roll in the group's export (P289; the production side is `docs/atlas/
 - **A hand named twice under one heading** is said, amber: one of the two may be someone else (a 6 AM block of four named one hand
   twice, and the fourth was booked to 8:30).
 - **A line with a count or a weight** ("MORNING RING 260 NOS") is never a slot heading, wherever it stands.
+- **A line about the next day** ("NEXT DAY GENERAL SHIFT ONLY", "TOMORROW …"; a roll's last line, 1 Dec 2026) is a note of the
+  roll, kept with its notes, never one of its slot headings: it had read as the 8:30 shift's heading. **Everything under it, up to
+  the roll's next slot heading, dated line or out-time head, is the next day's**: no name is booked for this day, no EXTRA books
+  a block, no "all out" sets an out-time, said once, amber (under an absent list its names had read absent, though in that
+  morning; an EXTRA had been booked to the crew above the line). A line's or an absent list's heading does not end it: the next
+  day's hands are written by their lines. A heading that writes a clock with its night or hold ("NEXT DAY 6:00 AM NIGHT HOLD")
+  is the roll's own heading. "Kal" is not read so: it is yesterday as well as tomorrow, and no roll to 30 Nov writes any of the
+  three. P291.

@@ -3,8 +3,8 @@ subject: "Production readers: slots as text, the barrel list, the night block"
 domain: floor
 modules: [split/prodparse.js]
 specs: []
-tests: [P189, P220, P222, P264, P277, P289]
-updated: 2026-11-30 (a line sent alone, a load arrived and waiting, a load sent again said amber, a clock with no colon, a long dash run: P289); 2026-11-28 (a line before or after the clock, a roll's work, a time sent alone, the loads a first reading missed: P289); 2026-11-27 (a line under each load, loads with no time, the night's work: P289); 2026-11-26 (the pickling hand's times over their loads; the supervisor's day on the lines, the barrel's out and in: P289); 2026-11-25 (the readers set against the owner's export: P289); 2026-11-17 (the day a line was taught is the device's day, written as a date: P277)
+tests: [P189, P220, P222, P264, P277, P289, P291]
+updated: 2026-12-01 (a gauge written with +: P291); 2026-11-30 (a line sent alone, a load arrived and waiting, a load sent again said amber, a clock with no colon, a long dash run: P289); 2026-11-28 (a line before or after the clock, a roll's work, a time sent alone, the loads a first reading missed: P289); 2026-11-27 (a line under each load, loads with no time, the night's work: P289); 2026-11-26 (the pickling hand's times over their loads; the supervisor's day on the lines, the barrel's out and in: P289); 2026-11-25 (the readers set against the owner's export: P289); 2026-11-17 (the day a line was taught is the device's day, written as a date: P277)
 ---
 
 ### Production typed as text, a slot a line
@@ -148,6 +148,16 @@ shapes read wrong now read as corrected (P289; every example below is made up):
   of any length** between a part and its figure ("9102-4417----80 kg") ends the part; three were taken, and the part kept the
   fourth. Set against the export to 30 Nov: four more parts lose a trailing dash, three loads read as arrived and waiting (two of
   27 Nov, one of 30 Nov), one time with no colon is read, and two loads take the line sent alone after them; nothing else read differently.
+- **1 Dec 2026.** A gauge's bracket written with "+" for its "×" ("52+10×64(20+5)--140 NOS": two digits, then one) straight after
+  a size of two figures is the gauge, said amber (`gaugeplus`); the part had kept "(20+5)" and had no gauge. Only there: after a
+  size of three figures or a thread ("260×45×4", "M11×35"), or on a line that writes its gauge elsewhere, nothing is rewritten,
+  and a bracket that adds up to the count after it ("(50+5)--55 NOS") is not rewritten either. Any such bracket left on a line
+  with no gauge is **said and never read** (`gaugeleft`): the commonest is a part named by its kind and gauge alone
+  ("RING(20+5)"). Not said: a sum with no size before it (the count after it, or three figures: "BOLT (120+50)"). Both ambers
+  are said on Production's review and, since the row there draws the reading and not what was written, on Messages' confirm
+  screen too, for a production message and for the work under a roll (`MC_SAY`, msgconfirm.js;
+  `docs/atlas/platform/messages-and-photos.md`). The export to 30 Nov holds no such bracket on a load line; the floor sent one
+  on 1 Dec. P291.
 - **The loads a first reading missed** (the owner, 28 Nov 2026: *"Yes, update the reader too"*; Production → More → *Loads the reader
   missed*, `prodMissedFind`, `prodMissedAdd`). Every saved paste is read again by the reader as it is now; where it reads more loads
   than were saved from it, those with no saved entry of the same kind, part and figure (then of the same kind and figure, so an entry

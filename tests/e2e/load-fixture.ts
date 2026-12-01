@@ -33,6 +33,8 @@ export async function monthWithRecords(page: import('@playwright/test').Page): P
   const now = new Date();
   if (now.getDate() !== 1) return;
   const y = new Date(now.getFullYear(), now.getMonth(), 0, 10, 0, 0);
+  // Where that day is a Sunday the plant is shut: the Saturday before it (1 Feb and 1 Mar 2027; not yet run on such a day).
+  if (y.getDay() === 0) y.setDate(y.getDate() - 1);
   await page.clock.setFixedTime(y);
 }
 export function longBook(): SepState {

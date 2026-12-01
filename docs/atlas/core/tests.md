@@ -79,7 +79,8 @@ The long book's records end yesterday, so on the 1st of a month the month runnin
 date rightly says so in place of its figures. Seven tests that assume a month with records failed on `main` on 1 Dec: Home's widgets
 (P185, phone and desktop), the charts marked to date (P194), Stats' worst account (P229, phone and desktop), the power case's months
 (P232) and the Register's rows (P270). `monthWithRecords(page)`, called before the page loads, pins the page a day back on the 1st
-and does nothing on any other day. The same day P274's sweep met a row the fit book draws only then, and that one was the app's:
+and does nothing on any other day (where that day is a Sunday, the Saturday before it: 1 Feb and 1 Mar 2027, not yet run on
+one). The same day P274's sweep met a row the fit book draws only then, and that one was the app's:
 a to-do's figure written as a sentence ran past its dialog (`docs/atlas/insight/home-and-todo.md`); it has its own test, drawn
 on any day.
 

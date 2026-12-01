@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { emptyState, loadAppWithState, noSeedIM, openPulse, openStatsTab, readStoredState, switchTab, toolbarMore, todayIso, waitForBoot, workingDaysBack, type SepState, openNeeds, openHome } from './fixtures';
-import { longBook } from './load-fixture';
+import { longBook, monthWithRecords } from './load-fixture';
 
 // P185: the tab map, step TM2 (docs/TAB_MAP.md TM2a–TM2f, §5). Today: the To-do joins Needs you (its Add, its Done, its Snoozed,
 // what was learnt, the launch addresses); Pulse takes what was Stats → Overview (the period, Why it moved, In one line, the
@@ -119,6 +119,7 @@ test.describe('P185: Today on the phone', () => {
   });
 
   test('Home leads with the masthead, Customise and More in it on the phone; Pulse’s three are widgets; Home reads this month, Stats its own period', async ({ page }) => {
+    await monthWithRecords(page);
     await loadAppWithState(page, longBook());
     await openPulse(page);
     // No period on Home (owner, 21 Oct 2026: "Let's remove the MTD, QTD, YTD, all filters"), and on the phone the board's tools stand

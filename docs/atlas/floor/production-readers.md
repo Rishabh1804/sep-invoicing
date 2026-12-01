@@ -4,7 +4,7 @@ domain: floor
 modules: [split/prodparse.js]
 specs: []
 tests: [P189, P220, P222, P264, P277, P289, P291]
-updated: 2026-12-01 (a gauge written with +: P291); 2026-11-28 (a line before or after the clock, a roll's work, a time sent alone, the loads a first reading missed: P289); 2026-11-27 (a line under each load, loads with no time, the night's work: P289); 2026-11-26 (the pickling hand's times over their loads; the supervisor's day on the lines, the barrel's out and in: P289); 2026-11-25 (the readers set against the owner's export: P289); 2026-11-17 (the day a line was taught is the device's day, written as a date: P277)
+updated: 2026-12-01 (a gauge written with +: P291); 2026-11-30 (a line sent alone, a load arrived and waiting, a load sent again said amber, a clock with no colon, a long dash run: P289); 2026-11-28 (a line before or after the clock, a roll's work, a time sent alone, the loads a first reading missed: P289); 2026-11-27 (a line under each load, loads with no time, the night's work: P289); 2026-11-26 (the pickling hand's times over their loads; the supervisor's day on the lines, the barrel's out and in: P289); 2026-11-25 (the readers set against the owner's export: P289); 2026-11-17 (the day a line was taught is the device's day, written as a date: P277)
 ---
 
 ### Production typed as text, a slot a line
@@ -129,6 +129,25 @@ shapes read wrong now read as corrected (P289; every example below is made up):
   gauge's bracket ("52+10×64=(20×5)") is no part of the size. A written line over a night's work is kept when it is saved. **A pickling
   time sent alone** takes the same hand's loads that arrived that day and that no message pickles (`prodPairTimeAlone`), amber. Set
   against the corpus: four reads changed, each a correction (two loads a roll had lost, two time lines' client and line).
+- **30 Nov 2026.** **A line sent alone** ("For barrel", a minute after "… / Pickling time 2:00pm") is the line of the loads in the
+  same hand's pickling message just before it that have none, within fifteen minutes (`prodPairLineAlone`; `mcLaterSame` in Messages),
+  each said amber to confirm; the line had been lost. **A load listed after an incoming block's pickling
+  time**, with no time of its own ("INCOMING MATERIAL TIME 9:15 AM / … / PICKLING TIME 9:30 AM / HOOK--900 nos"), arrived at the
+  block's time and is waiting, said amber (`waiting`); the message that pickles it, that day or the next, by the same hand or
+  another, then counts it once. A load there that carries a line (its own "For barrel", or its block's) is not waiting: pickled, its
+  time asked, the line kept. Read as pickled with no time, it was counted again when that message came. **A load sent again
+  whole**, where no incoming head stands over it: a pickled load with a written count and either no pickling time written at all
+  (never a time written and not read) or a time and no client, that the same hand sends again that day with both: both are kept, and the
+  first copy is said amber (`resent`, `prodPairResent`), for the owner to check (owner, 30 Nov 2026: *warn, don't leave out*); a
+  copy saved in error is voided on its entry. The same load is the same part as written (its gauge
+  kept), count, unit and day, the same client where the first copy names one and the same time where it has one; in a paste one
+  later copy marks one earlier copy; a message set aside, a repeat or one kept to learn from marks none (`mcLaterSame`). A whole
+  load whose copy with no time was saved before is said amber too (`prodResentSaved`); a re-send with another count is two
+  loads to the reader. **A clock with AM or PM and no colon** ("Pickling time 245 pm", "INCOMING MATERIAL TIME 915 AM") is that clock, amber
+  (`nocolon`), read before the clock is taken off its line (`prodColonClock`). **A dash run
+  of any length** between a part and its figure ("9102-4417----80 kg") ends the part; three were taken, and the part kept the
+  fourth. Set against the export to 30 Nov: four more parts lose a trailing dash, three loads read as arrived and waiting (two of
+  27 Nov, one of 30 Nov), one time with no colon is read, and two loads take the line sent alone after them; nothing else read differently.
 - **1 Dec 2026.** A gauge's bracket written with "+" for its "×" ("52+10×64(20+5)--140 NOS": two digits, then one) straight after
   a size of two figures is the gauge, said amber (`gaugeplus`); the part had kept "(20+5)" and had no gauge. Only there: after a
   size of three figures or a thread ("260×45×4", "M11×35"), or on a line that writes its gauge elsewhere, nothing is rewritten,

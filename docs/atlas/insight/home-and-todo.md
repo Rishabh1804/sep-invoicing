@@ -3,8 +3,8 @@ subject: "Home arranged, quick actions, To-do"
 domain: insight
 modules: [split/todo.js]
 specs: []
-tests: [P42, P69, P121]
-updated: 2026-11-11 (moved verbatim from CLAUDE.md)
+tests: [P42, P69, P121, P274]
+updated: 2026-12-01 (a figure that is a sentence wraps under its label: P274); 2026-11-11 (moved verbatim from CLAUDE.md)
 ---
 
 ### Home, arranged by the owner
@@ -37,7 +37,9 @@ is self-contained so it can move to `sep-dashboard` whole.
   days, red at 6 (one task per client; owner, 13 Oct 2026, was 5 and 10), invoices not yet dispatched after 2 days (Created or Printed, last 30 days only), the number audit
   finding a gap, no backup (export or GitHub push) for 7 days, and — off by default — a stale zinc rate.
   Each is switchable in Settings → Checks & alerts → To-do. **App tasks cannot be ticked: they clear themselves** when the
-  thing is fixed, and every one shows the figures it was raised on and what clears it.
+  thing is fixed, and every one shows the figures it was raised on and what clears it. A figure that is a sentence (a loss as a range, with
+  what it rests on) takes the line under its label and wraps there (`inv-row-flow`; 1 Dec 2026, P274): held on one line it ran
+  past the dialog on a 360px phone.
 - **A snooze is granted against figures (`sig`), never as a blanket silence** — the Areas card's rule
   for an explained exception. "Until the figures change" returns the task the moment they do. `sig` is
   deliberately coarse where a figure moves on its own: a stock line's is its colour, so it does not

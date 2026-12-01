@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { loadAppWithState, switchTab, toolbarMore, readStoredState } from './fixtures';
-import { longBook } from './load-fixture';
+import { longBook, monthWithRecords } from './load-fixture';
 import { guardBook, withUsers, unlock, PINS } from './p140-guard.fixture';
 
 // P229 (UI pass 3, U3; docs/UI_PASS_3.md §10, §26a; owner, 15 Oct 2026: "The stats page doesn't look like a stats page at all, we
@@ -30,6 +30,7 @@ const shown = (page: Page) => page.evaluate(() => Array.from(document.querySelec
 export async function twoViews(page: Page, desktop: boolean) {
   const errs: string[] = [];
   page.on('pageerror', e => errs.push(e.message));
+  await monthWithRecords(page);
   await loadAppWithState(page, longBook());
   await openStats(page);
   await expect(page.locator('#statsToolbar .inv-viewtab')).toHaveText(['Dashboard', 'Tables']);

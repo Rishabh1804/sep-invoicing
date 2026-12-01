@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { loadAppWithState, switchTab } from './fixtures';
-import { longBook } from './load-fixture';
+import { longBook, monthWithRecords } from './load-fixture';
 
 // P232 (docs/UI_PASS_3.md §13, §26d; the owner: "The report generated for power cut is extremely text heavy for anyone to be
 // interested in solving it. Text heavy should be an optional copy and our copy, so that we know the entire context."): the power
@@ -21,6 +21,7 @@ async function openCase(page: Page) {
 
 test.describe('P232: the power case as a picture', () => {
   test('the picture leads: four tiles, cuts by month and by the hour, the cost as one bar, the options with the recommendation, the open items', async ({ page }) => {
+    await monthWithRecords(page);
     await loadAppWithState(page, longBook());
     await openCase(page);
     await expect(pic(page).locator('[data-pcp-tile]')).toHaveCount(4);

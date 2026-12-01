@@ -1908,6 +1908,9 @@ details.inv-row-fold[open] > summary::after { transform: translateY(-25%) rotate
 .inv-row-flow { flex-wrap: wrap; }
 .inv-row-flow > .inv-row-main { flex: 1 1 var(--col-sm-w); }
 .inv-row-flow > .inv-row-end { margin-left: auto; }
+/* An end that is words marked to wrap takes the row's width at most, and wraps in it: unshrinkable, a sentence for a figure ran
+   past its row (a to-do's "Loss with labour fixed", P274). A figure's own one-line rule (inv-num) gives way to the mark. */
+.inv-row-flow > .inv-row-end.inv-row-wrap { flex-shrink: 1; min-width: 0; max-width: 100%; white-space: normal; }
 /* A row's actions as an end of their own: on the phone they take a line under the row, right-aligned, so the buttons never
    squeeze the title and meta into a sliver (a credit note's Reference / Cancel). */
 body:not(.inv-desktop) .inv-row-flow > .inv-row-actions { flex-basis: 100%; justify-content: flex-end; }

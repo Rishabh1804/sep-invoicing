@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { answerAsk, emptyState, loadAppWithState, noSeedIM, switchTab, todayIso, waitForBoot, type SepState } from './fixtures';
-import { longBook } from './load-fixture';
+import { longBook, monthWithRecords } from './load-fixture';
 
 // P270: the navigation sweep (17 Nov 2026). Screens added since the navigation step had no line in navLoc / navApply, so Back,
 // a reload and a link did not know them. Every name and figure is made up.
@@ -121,6 +121,7 @@ test.describe('P270: navigation sweep', () => {
   });
 
   test('Back comes back to the rows the screen was left at, not its top; a tap moving on the next screen still opens at its top', async ({ page }) => {
+    await monthWithRecords(page);
     await loadAppWithState(page, longBook());
     await switchTab(page, 'pageRegister');
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeGreaterThan(700);

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { emptyState, loadAppWithState, noSeedIM, openPulse, openStatsTab, switchTab, toolbarMore, type SepState, openNeeds } from './fixtures';
-import { longBook } from './load-fixture';
+import { longBook, monthWithRecords } from './load-fixture';
 
 // P185 desktop: the tab map, step TM2 on the desktop. The same places as the phone's (p185-today-map.spec.ts), in the desktop's
 // form: Pulse's three cards (widgets on Home since UI pass 3) and every verdict card open, Customise and More at the end of Home's toolbar row (its period came off on 21 Oct 2026), the Planner's tables
@@ -22,6 +22,7 @@ test.describe('P185: Today on the desktop', () => {
   });
 
   test('Home: Why it moved, In one line and the pace are widgets drawn whole; no period, Customise and More at the row’s end; More holds the rest', async ({ page }) => {
+    await monthWithRecords(page);
     await loadAppWithState(page, longBook());
     await openPulse(page);
     // Pulse's three cards are widgets on Home's board since UI pass 3 (U2): drawn whole, with no fold to open.

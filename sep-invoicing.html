@@ -19,7 +19,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <!-- Appearance before first paint (§3.2): the device's theme and palette, so nothing flashes in the wrong colours. -->
 <script>(function(){try{var d=document.documentElement,t=localStorage.getItem("sep_inv_theme"),p=localStorage.getItem("sep_inv_palette");if(t==="light"||t==="dark")d.dataset.theme=t;d.dataset.palette=(p==="teal"||p==="terracotta")?p:"zinc";}catch(e){document.documentElement.dataset.palette="zinc";}})();</script>
-<meta name="app-build" content="5abcf3de">
+<meta name="app-build" content="4d5646b2">
 <style>
 /* ===== DESIGN TOKENS (design system v2.0 — docs/SEP_INVOICING_DESIGN_PRINCIPLES.md §3) ===== */
 /* Theme: colour-scheme decides every light-dark() below. <html data-theme> is set before first paint
@@ -1931,6 +1931,9 @@ details.inv-row-fold[open] > summary::after { transform: translateY(-25%) rotate
 .inv-row-flow { flex-wrap: wrap; }
 .inv-row-flow > .inv-row-main { flex: 1 1 var(--col-sm-w); }
 .inv-row-flow > .inv-row-end { margin-left: auto; }
+/* An end that is words marked to wrap takes the row's width at most, and wraps in it: unshrinkable, a sentence for a figure ran
+   past its row (a to-do's "Loss with labour fixed", P274). A figure's own one-line rule (inv-num) gives way to the mark. */
+.inv-row-flow > .inv-row-end.inv-row-wrap { flex-shrink: 1; min-width: 0; max-width: 100%; white-space: normal; }
 /* A row's actions as an end of their own: on the phone they take a line under the row, right-aligned, so the buttons never
    squeeze the title and meta into a sliver (a credit note's Reference / Cancel). */
 body:not(.inv-desktop) .inv-row-flow > .inv-row-actions { flex-basis: 100%; justify-content: flex-end; }
@@ -42548,11 +42551,13 @@ function todoOpenApp(key) {
   var s = todoData().snoozes[key];
   // The task's head is a flush panel: its title, why it was raised, then the figures it was
   // raised on as rows (label, and the figure mono at the end). What clears it is a callout.
+  // A figure that is a sentence (a loss as a range, with what it rests on) takes the line under its label and wraps there: on a
+  // 360px phone it had run past the dialog and left its label no width (P274, seen on the 1st of a month).
   var h = '<div class="inv-panel inv-panel-flush" data-todo-facts><div class="inv-panel-head"><span class="inv-row-main">' +
     '<span class="inv-panel-title">' + escHtml(t.title) + '</span><span class="inv-row-meta inv-row-wrap">' + escHtml(t.why) + '</span></span>' +
     '<span class="inv-dot inv-dot-' + uiTone(t.tone) + '">' + (TODO_TONE_WORD[t.tone] || 'To know') + '</span></div>' +
     t.facts.map(function(f) {
-      return '<div class="inv-row inv-row-auto"><span class="inv-row-main inv-row-meta inv-row-wrap">' + escHtml(f[0]) + '</span>' +
+      return '<div class="inv-row inv-row-auto inv-row-flow"><span class="inv-row-main inv-row-meta inv-row-wrap">' + escHtml(f[0]) + '</span>' +
         '<span class="inv-row-end inv-num inv-row-wrap">' + escHtml(f[1]) + '</span></div>';
     }).join('') + '</div>' +
     // What can be done about it, each move with its button (advice.js); a rule with none keeps its one button below.

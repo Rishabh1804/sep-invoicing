@@ -4,7 +4,7 @@ domain: core
 modules: []
 specs: []
 tests: [P21, P73, P228]
-updated: 2026-11-22 (a spec about the plant at work runs on a working day: onWorkday); 2026-11-20 (P281: the move's waits shortened by a header, on P280's two origins)
+updated: 2026-12-01 (a spec that reads the month's own figures runs a day back on the 1st: monthWithRecords); 2026-11-22 (a spec about the plant at work runs on a working day: onWorkday); 2026-11-20 (P281: the move's waits shortened by a header, on P280's two origins)
 ---
 
 ### Tests
@@ -73,6 +73,15 @@ the floor's units, and an invoice dated today that fell outside the range its at
 clock on the last ordinary working day at the present time of day, and does nothing on a working day; the book's "today" is
 then dated `workdayIso()`. A spec that sets its own clock uses `workdayIso()` for the date (P199 and P210 take it as their `todayIso` for the whole file). A spec about a Sunday or a holiday
 names that day itself.
+
+**A spec that reads the month's own figures runs a day back on the 1st** (`monthWithRecords(page)`, load-fixture.ts; 1 Dec 2026).
+The long book's records end yesterday, so on the 1st of a month the month running holds nothing, and a card that reads the month to
+date rightly says so in place of its figures. Seven tests that assume a month with records failed on `main` on 1 Dec: Home's widgets
+(P185, phone and desktop), the charts marked to date (P194), Stats' worst account (P229, phone and desktop), the power case's months
+(P232) and the Register's rows (P270). `monthWithRecords(page)`, called before the page loads, pins the page a day back on the 1st
+and does nothing on any other day. The same day P274's sweep met a row the fit book draws only then, and that one was the app's:
+a to-do's figure written as a sentence ran past its dialog (`docs/atlas/insight/home-and-todo.md`); it has its own test, drawn
+on any day.
 
 **The paper record (P228) reads how a document prints, never its laid-out size, and a margin set to `auto` is laid-out size**
 (16 Nov 2026). The spec had recorded the length layout gave the pay slip's signature block, which sits at the foot of its slip

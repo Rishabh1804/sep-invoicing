@@ -25,6 +25,16 @@ const MORE = ['DELTA STAMPINGS', 'EPSILON FASTENERS', 'ZETA AUTO PARTS', 'ETA EN
 const HANDS = ['Arun Kumar', 'Bina Devi', 'Chandan Mahato', 'Dilip Singh', 'Esha Kumari', 'Faiz Ahmed', 'Gopal Das'];
 const AREAS = ['vat-a1', 'vat-a2', 'barrel', 'pickling-vat', 'vat-a1', 'vat-a2', 'barrel'];
 
+/* On the 1st of a month the long book, whose records end yesterday, holds nothing of the month running: a card that reads the month
+   to date then says so in place of its figures (1 Dec 2026: P185 and P194 failed on `main` that day). A test that asks for the
+   month's own figures pins the page a day back on that day, so the month it reads is the one the book fills. Call it before the
+   page loads; on any other day it does nothing. */
+export async function monthWithRecords(page: import('@playwright/test').Page): Promise<void> {
+  const now = new Date();
+  if (now.getDate() !== 1) return;
+  const y = new Date(now.getFullYear(), now.getMonth(), 0, 10, 0, 0);
+  await page.clock.setFixedTime(y);
+}
 export function longBook(): SepState {
   const s = sweepState() as any;
 

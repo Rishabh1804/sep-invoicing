@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { emptyState, loadAppWithState, noSeedIM, openAttendance, openPulse, recentTs, setFilter, switchTab, todayIso, toolbarMoreLabels, type SepState, openWidget, openStatsTab } from './fixtures';
-import { longBook } from './load-fixture';
+import { longBook, monthWithRecords } from './load-fixture';
 
 // P194 (docs/TAB_MAP.md TM6): across the app. A fact is drawn in one tone wherever it is drawn (TM6a: on site against the roster,
 // heads against the day's number, what is owed by its age, a client below the cost); the period not yet ended is marked in every
@@ -174,6 +174,7 @@ test.describe('P194: TM6a, one tone per fact', () => {
 test.describe('P194: TM6b, the period to date', () => {
   test('every chart with a period not yet ended marks it: dashed or lighter, labelled to date', async ({ page }) => {
     test.setTimeout(180_000);
+    await monthWithRecords(page);
     await loadAppWithState(page, longBook());
     const marked = (where: string) => expect.poll(() => page.locator('.inv-page-active .inv-chart-todate').count(), where).toBeGreaterThan(0);
     await openPulse(page);

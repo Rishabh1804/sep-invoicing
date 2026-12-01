@@ -19,7 +19,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <!-- Appearance before first paint (§3.2): the device's theme and palette, so nothing flashes in the wrong colours. -->
 <script>(function(){try{var d=document.documentElement,t=localStorage.getItem("sep_inv_theme"),p=localStorage.getItem("sep_inv_palette");if(t==="light"||t==="dark")d.dataset.theme=t;d.dataset.palette=(p==="teal"||p==="terracotta")?p:"zinc";}catch(e){document.documentElement.dataset.palette="zinc";}})();</script>
-<meta name="app-build" content="c5608516">
+<meta name="app-build" content="56e7fedb">
 <style>
 /* ===== DESIGN TOKENS (design system v2.0 — docs/SEP_INVOICING_DESIGN_PRINCIPLES.md §3) ===== */
 /* Theme: colour-scheme decides every light-dark() below. <html data-theme> is set before first paint
@@ -44201,9 +44201,11 @@ function relayWaYear(text, today) {
     var d = +m[2], mo = +m[3];
     if (mo > 12 && d <= 12) { var x = d; d = mo; mo = x; }
     var y = +today.slice(0, 4), iso = isoFromDmy(d, mo, y);
-    if (!iso) return line;
-    // A day still ahead is last year's, unless the message's own head dates it to this year ("[dd/mm, …] Name: dd/mm/yy/ IN TIME"
-    // on a device a day or two behind): a guessed year never beats one the message writes for that same day.
+    // 29 February copied in a year that has none is last year's.
+    if (!iso) { if (!isoFromDmy(d, mo, y - 1)) return line; y--; iso = isoFromDmy(d, mo, y); }
+    // A day still ahead is last year's, unless the message's own head dates that same day to this year ("[dd/mm, …] Name:
+    // dd/mm/yy/ IN TIME" on a device a day or two behind): there the guess gives way. A day already come keeps this year
+    // whatever the head writes; the roll's own year-slip rule says a head that names another.
     if (iso > isoAddDays(today, 1)) {
       var wr = line.slice(m[0].length).match(/^[^:\n]{1,40}:\s*(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})(?!\d)/);
       if (!(wr && +wr[1] === d && +wr[2] === mo && (wr[3].length === 2 ? 2000 + +wr[3] : +wr[3]) === y)) y--;
@@ -44451,6 +44453,19 @@ function parseRelayRoll(text, roster, sentOn, opts) {
       }
     }
 
+    // Under a line about the next day ("NEXT DAY GENERAL SHIFT ONLY", below): every line up to the roll's next slot heading, dated
+    // line or out-time head is the next day's, and nothing of it is booked for this day: not a name, not an EXTRA, not an "all
+    // out", not a line or an absent list (the next day's hands by their lines). Said once, amber.
+    if (st.nextDay) {
+      var ndHead = !/^0*\d{1,2}\s*[)\].]/.test(bare) && !/\d\s*(?:nos|no|pcs|pc|kgs?)\b/i.test(bare) ? relaySlotOrArea(bare) : null;
+      if ((ndHead && ndHead.slot) || (/^out\s*-*\s*time(?![a-z])/i.test(bare) && !/\d{1,2}\/\d{1,2}/.test(bare))) st.nextDay = null;
+      else {
+        ln.role = 'note'; ln.read = 'Under the next day’s line: not booked for this day';
+        if (!st.nextDaySaid) { st.nextDaySaid = true; out.issues.push({ tone: 'amber', n: ln.n, text: 'The lines under "' + st.nextDay + '" are read as the next day’s: nothing under it is booked for this day. If they are this day’s, move that line.' }); }
+        return;
+      }
+    }
+
     // EXTRA hours: booked to the section it sits in. A number that is a clock time is not hours: "EXTRA 5 PM TO 6 AM"
     // read as 5 hours (the QA of 30 Sep 2026, on a roll of 25 Sep). Such a tag writes a span and no hours, and is kept at
     // 0 h and asked about, never given hours the roll did not write.
@@ -44533,7 +44548,7 @@ function parseRelayRoll(text, roster, sentOn, opts) {
     // The time may run on ("Out time5:00 pm"): relayKind's test of the same word (the QA chain, 2 Oct 2026).
     if (/^out\s*-*\s*time(?![a-z])/i.test(bare) && !/\d{1,2}\/\d{1,2}/.test(bare)) {
       var ot2 = relayTimes(bare);
-      st.mode = 'out'; st.nextDay = null;
+      st.mode = 'out';
       st.slot = { start: null, end: ot2.length ? relayOutMin(ot2[0]) : null, label: bare };
       newSection([], null); st.sec.slotOnly = true;
       ln.role = 'head'; ln.read = 'Out-times from here';
@@ -44572,15 +44587,10 @@ function parseRelayRoll(text, roster, sentOn, opts) {
     // "MORNING RING 260 NOS" (a client's work, its name a slot word) is work, not a slot's heading: a line with a
     // count or a weight heads nothing, wherever it stands. It had closed the night above it as a slot of its own.
     // "NEXT DAY GENERAL SHIFT ONLY" (a roll's last line, 1 Dec 2026): a line about another day is a note of this roll, never one
-    // of its slot headings. It had read as the 8:30 shift's heading. Names written under it, up to the roll's next heading, are
-    // the next day's: none is booked for this day, said once (under an absent list they had read absent, though in that morning).
+    // of its slot headings. It had read as the 8:30 shift's heading. What is written under it is the next day's (above; under an
+    // absent list its names had read absent, though in that morning).
     // A heading that writes a clock with its night or hold ("NEXT DAY 6:00 AM NIGHT HOLD") is this roll's own and is read as one.
-    if (st.nextDay && (numbered || hit)) {
-      ln.role = 'note'; ln.read = 'Under the next day’s line: not booked for this day';
-      if (!st.nextDaySaid) { st.nextDaySaid = true; out.issues.push({ tone: 'amber', n: ln.n, text: 'The names under "' + st.nextDay + '" are read as the next day’s: none of them is booked for this day. If they are this day’s, move that line.' }); }
-      return;
-    }
-    if (!numbered && !hit && /^[\s\-_=*.]*(?:next\s*day|tomorrow|kal\s)/i.test(bare) && !(/night|hold/i.test(bare) && relayTimes(bare).length)) {
+    if (!numbered && !hit && /^[\s\-_=*.]*(?:next\s*day|tomorrow)/i.test(bare) && !(/night|hold/i.test(bare) && relayTimes(bare).length)) {
       ln.role = 'note'; ln.read = 'A note about the next day';
       day(st.iso).notes.push(bare);
       st.nextDay = bare; st.nextDaySaid = false;
@@ -44590,7 +44600,6 @@ function parseRelayRoll(text, roster, sentOn, opts) {
 
     if (!hit && !numbered && isHeaderish) {
       var kindH = isHeaderish;
-      st.nextDay = null;
       // A line's night on the schedule (shifts.js): a night heading that writes no time is the schedule's night, and one that
       // writes one keeps the schedule's other end, where 8 PM to 6 AM was the night hold's.
       // A heading that writes an evening start running past midnight ("6 PM TO 6 AM VAT A 1") is the night too.
@@ -47735,6 +47744,10 @@ document.addEventListener('input', function(e) { if (navPageOf() === 'pageMessag
 
 var MC_ORDER = ['in', 'out', 'pickling', 'production', 'runs', 'power', 'stock', 'cash', 'checkin', 'payment', 'other'];
 var MC_PROD = { pickling: true, production: true, runs: true, power: true };
+/* The ambers said on a message's row here, by their code: those about a gauge the reader rewrote or would not read (prodparse.js).
+   The row draws the reading, not what was written, so a wrong one could be ticked looking like a gauge written right. Every
+   other amber stays with the message's review: one production message in five carries one, most of them a line not written. */
+var MC_SAY = { gaugeplus: true, gaugeleft: true };
 var MC_TICK_AT = 0.9;   // the sorter's confidence a roll, stock or cash message must reach to come ticked
 // A day-and-kind group's noun: "Tick the 6 pickling loads of 28 Oct".
 var MC_NOUN = {
@@ -47786,7 +47799,7 @@ function mcRoll(rec) {
 /* A message read by its reader, nothing saved: { id, kind, day, conf, dup, red: [texts], amber, blocked, review, what: [lines],
    sum: { clients, NOS, KG }, key (its reader's own key, to find the same message twice), tickable, def }. */
 function mcRead(rec) {
-  var kind = mcKindOf(rec), o = { id: rec.id, rec: rec, kind: kind, day: rec.sentOn || '', conf: mcConf(rec), dup: null, red: [], amber: 0,
+  var kind = mcKindOf(rec), o = { id: rec.id, rec: rec, kind: kind, day: rec.sentOn || '', conf: mcConf(rec), dup: null, red: [], amber: 0, ambers: [],
     blocked: null, review: null, what: [], sum: null, key: '', tickable: false, def: false };
   try {
     if (kind === 'in' || kind === 'out') mcReadRoll(rec, o);
@@ -47805,7 +47818,7 @@ function mcRead(rec) {
   else if (rec.status === 'dup') o.dup = 'Older than what the book holds';
   // Production with a red question is answered in its review, as its own Save waits on it: it is never ticked here.
   o.tickable = !o.dup && !o.blocked && kind !== 'other' && !(mcIsProd(kind) && o.red.length);
-  o.def = o.tickable && !mcIsProd(kind) && o.conf != null && o.conf >= MC_TICK_AT && !o.red.length;
+  o.def = o.tickable && !mcIsProd(kind) && o.conf != null && o.conf >= MC_TICK_AT && !o.red.length && !o.ambers.length;
   return o;
 }
 function mcReadRoll(rec, o) {
@@ -47831,6 +47844,8 @@ function mcReadRoll(rec, o) {
   var wk = mcRollWork(rec);
   if (wk.n) {
     o.work = wk.n;
+    // A gauge rewritten or not read in the work is said on the roll's row, and the roll then waits for its tick (MC_SAY).
+    wk.ambers.forEach(function(t) { o.ambers.push(t); });
     o.what.push('Work: ' + todoPlural(wk.n, 'load') + (wk.red ? ', a question needs you: saved without it, open it in Messages' : ', saved with the roll'));
   }
   days.forEach(function(iso) {
@@ -47847,8 +47862,9 @@ function mcReadRoll(rec, o) {
 /* A roll's work as Production reads it: the loads not saved before, and whether one needs a question answered. */
 function mcRollWork(rec) {
   var msgs = parseProdPaste(mcWaText(rec), prodCtx()), rv = { msgs: msgs, choices: {} }, res = prodReviewResolve(rv);
-  var n = res.rows.filter(function(row) { return !row.m.dup && !row.twin && row.it.kind === 'plated'; }).length;
-  return { n: n, red: res.red > 0, rv: rv, res: res };
+  var rows = res.rows.filter(function(row) { return !row.m.dup && !row.twin && row.it.kind === 'plated'; }), ambers = [];
+  rows.forEach(function(row) { row.issues.forEach(function(x) { if (x.tone === 'amber' && MC_SAY[x.code]) ambers.push(x.text); }); });
+  return { n: rows.length, red: res.red > 0, ambers: ambers, rv: rv, res: res };
 }
 /* A cut a power back sent on its own can close: one stored and still open that day, or one in a message of the same day sent
    before it and not saved yet (the two are saved together). */
@@ -47901,9 +47917,7 @@ function mcReadProd(rec, o) {
     saving++;
     if (r.tone === 'red') r.issues.forEach(function(x) { if (x.tone === 'red') o.red.push(x.text); });
     else if (r.tone === 'amber') o.amber++;
-    // An amber where the reader changed what was written (a gauge written with "+", 1 Dec 2026) is said on the row: the line drawn
-    // here is the reading, so a wrong one could be ticked looking like a gauge written right. Other ambers stay with the review.
-    r.issues.forEach(function(x) { if (x.tone === 'amber' && x.confirm) (o.ambers || (o.ambers = [])).push(x.text); });
+    r.issues.forEach(function(x) { if (x.tone === 'amber' && MC_SAY[x.code]) o.ambers.push(x.text); });
     var cn = r.clientId != null ? prodClientName(r.clientId) : it.client || '';
     if (cn && sum.clients.indexOf(cn) < 0) sum.clients.push(cn);
     [[it.qty, it.unit], [it.qty2, it.unit2]].forEach(function(q) { if (q[0] != null && (q[1] === 'NOS' || q[1] === 'KG')) sum[q[1]] += Number(q[0]) || 0; });
@@ -48016,8 +48030,8 @@ function mcOpen(o) {
   mcReadAll();
   _mc.list.forEach(function(r) { if (r.def) _mc.tick[r.id] = true; });
   // A day's production is one folded row with one tick for all of it: a message whose reading is said on its row (r.ambers) opens
-  // its day, so the reading is on screen before that tick.
-  _mc.list.forEach(function(r) { if ((r.ambers || []).length && !r.dup) _mc.open['g:' + (r.day || 'none') + ':' + r.kind] = true; });
+  // its day, and the day's summary counts them, so the reading is said before that tick.
+  _mc.list.forEach(function(r) { if (r.ambers.length && !r.dup) _mc.open['g:' + (r.day || 'none') + ':' + r.kind] = true; });
   var scrim = dialogOpen(mcDialogHtml(), { dismiss: true });
   _mc.scrim = scrim;
   scrim.addEventListener('keydown', mcKeys);
@@ -48146,6 +48160,8 @@ function mcGroupHtml(day, kind, list) {
     (ticks.length ? '' : ' disabled') + '>' + escHtml((on === ticks.length && ticks.length ? 'Untick the ' : 'Tick the ') + todoPlural(ticks.length, noun[0], noun[1]).replace(/^1 /, '') + (/^\d{4}/.test(day) ? ' of ' + stockShortDate(day) : '')) + '</button>' : '';
   if (folded) {
     var sub = prod ? mcSumText(list) : list.slice(0, 2).map(function(r) { return String(r.rec.text || '').split('\n')[0].slice(0, 40); }).join(' · ');
+    var said = 0; list.forEach(function(r) { said += r.ambers.length; });
+    if (prod && said) sub += ' · ' + todoPlural(said, 'reading') + ' to check';
     h += '<div class="inv-row inv-row-2 inv-row-flow" data-mc-sum="' + escHtml(key) + '"><button class="inv-row-main" data-action="invMsgMcFold" data-key="' + escHtml(key) + '" data-mc-k="f:' + escHtml(key) + '" aria-expanded="' + open + '">' +
       '<span class="inv-row-title">' + escHtml(label) + '</span><span class="inv-row-meta inv-row-wrap">' + escHtml(sub) + '</span></button>' +
       '<span class="inv-row-end"><span class="inv-row-stack">' + (prod ? '<span class="inv-num" data-mc-on>' + on + ' of ' + ticks.length + ' ticked</span>' : '') +
@@ -48175,13 +48191,13 @@ function mcRowHtml(r, withDay) {
     (more ? 'Show less' : 'Show all ' + lines.length) + '</button>';
   r.red.slice(0, 3).forEach(function(t) { h += '<div class="inv-callout inv-callout-danger inv-mt-8" data-mc-red>' + escHtml(t) + '</div>'; });
   if (r.red.length > 3) h += '<div class="inv-note">' + todoPlural(r.red.length - 3, 'more question') + ' in its review.</div>';
-  var ambers = r.ambers || [];
+  var ambers = r.ambers;
   ambers.slice(0, 3).forEach(function(t) { h += '<div class="inv-callout inv-callout-warning inv-mt-8" data-mc-amber>' + escHtml(t) + '</div>'; });
   if (ambers.length > 3) h += '<div class="inv-note">' + todoPlural(ambers.length - 3, 'more reading') + ' to check in its review.</div>';
   if (r.blocked) h += '<div class="inv-note inv-mt-4" data-mc-blocked>' + escHtml(r.blocked) + '</div>';
   var acts = [];
   if (mcIsProd(r.kind) && r.tickable && !r.red.length) acts.push('<button class="inv-btn inv-btn-link inv-btn-sm" data-action="invMsgMcLike" data-id="' + escHtml(r.id) + '" data-mc-k="l:' + escHtml(r.id) + '">Tick every production message like this one</button>');
-  if (r.review && (r.blocked || r.red.length || ambers.length)) acts.push('<button class="inv-btn inv-btn-secondary inv-btn-sm" data-action="invMsgMcReview" data-id="' + escHtml(r.id) + '">' + (r.review === 'checkin' ? 'Read the check-ins' : 'Open its review') + '</button>');
+  if (r.review && (r.blocked || r.red.length || (ambers.length && mcIsProd(r.kind)))) acts.push('<button class="inv-btn inv-btn-secondary inv-btn-sm" data-action="invMsgMcReview" data-id="' + escHtml(r.id) + '">' + (r.review === 'checkin' ? 'Read the check-ins' : 'Open its review') + '</button>');
   if ((r.kind === 'other' || r.blocked || r.red.length) && typeof mvOpen === 'function') acts.push('<button class="inv-btn inv-btn-ghost inv-btn-sm" data-action="invMsgMcView" data-id="' + escHtml(r.id) + '">Open in Messages</button>');
   if (r.kind === 'other') acts.push('<button class="inv-btn inv-btn-ghost inv-btn-sm" data-action="invMsgMcNotReport" data-id="' + escHtml(r.id) + '">Not a report</button>');
   if (acts.length) h += '<div class="inv-mc-acts inv-mt-4">' + acts.join('') + '</div>';
@@ -49767,16 +49783,19 @@ function prodReadItem(line, idx) {
   s = s.replace(/(\d)\s*=\s*\(/g, '$1(').replace(/\)\s*=\s*(?=\d)/g, ') ');
   // "52+10X64(20+5)--140 NOS" (1 Dec 2026): a gauge's bracket written with "+" for its "×" (two digits, then one) straight after
   // a size of two figures is the gauge, said amber. The part had kept "(20+5)" and had no gauge, where a part may be priced by
-  // its gauge. Only there: a size of three figures or a thread ("300X75X3", "M8X1.25X30") has no gauge bracket, a line that
-  // writes its gauge elsewhere keeps that one, and a bracket that adds up to the count after it ("(50+5)--55 NOS") is a sum.
-  // Any other such bracket on a line with no gauge is left in the part and said, never read (the review's amber).
+  // its gauge. Only there: a size of three figures or a thread ("260X45X4", "M9X1.1X37", "M11X35") has no gauge bracket, a line
+  // that writes its gauge elsewhere keeps that one, and a bracket that adds up to the count after it ("(50+5)--55 NOS") is a
+  // sum. Any other such bracket on a line with no gauge is said and never read (the review's amber); a sum is said only after
+  // a size, where it may be the gauge of a small lot.
   var gp = /\(\s*(\d{2})\s*\+\s*(\d)\s*\)/.exec(s), gaugeSlip = null, gaugeLeft = null;
   if (gp) {
     var gpPre = s.slice(0, gp.index), gpPost = s.slice(gp.index + gp[0].length), gpCount = /^\s*(?:-{1,3}|_{2}|=|:)?\s*(\d+(?:\.\d+)?)/.exec(gpPost);
     var gpSum = gpCount && parseFloat(gpCount[1]) === +gp[1] + +gp[2];
-    if (!gpSum && !lineGauge(gpPre + ' ' + gpPost)) {
-      if (/(?:^|[^0-9X.])\d{2,3}(?:\s*\+\s*\d{1,2})?\s*X\s*\d{2,3}\s*$/i.test(gpPre)) { gaugeSlip = gp[0]; s = gpPre + '(' + gp[1] + 'X' + gp[2] + ')' + gpPost; }
-      else gaugeLeft = gp[0];
+    var gpThird = /\d\s*X\s*[\d.]+\s*X\s*[\d.]+\s*$/i.test(gpPre) || /\bM\s*\d+(?:\.\d+)?\s*X\s*[\d.]+\s*$/i.test(gpPre);
+    var gpSize = !gpThird && /(?:^|[^0-9X.])\d{2,3}(?:\s*\+\s*\d{1,2})?\s*X\s*\d{2,3}\s*$/i.test(gpPre);
+    if (!lineGauge(gpPre + ' ' + gpPost)) {
+      if (gpSize && !gpSum) { gaugeSlip = gp[0]; s = gpPre + '(' + gp[1] + 'X' + gp[2] + ')' + gpPost; }
+      else if (gpSize || !gpSum) gaugeLeft = gp[0];
     }
   }
   var out = { part: '', gauge: '', qty: null, unit: null, qty2: null, unit2: null, qtySrc: null, rework: false, dots: false };
@@ -50204,9 +50223,8 @@ function prodItemRecord(it, group, raw, n, date, noDate) {
   rec.clientHow = how || '';
   if (rec.clientId == null) rec.issues.push({ tone: 'red', code: 'client', text: rec.client ? '"' + rec.client + '" is not a client in the book. Pick the client, or keep it as written.' : 'No client written above this line. Pick the client.' });
   else if (how === 'read-as') rec.issues.push({ tone: 'amber', code: 'readas', text: '"' + rec.client + '" read as ' + rec.clientName + '.' });
-  // Both are said where a message is ticked in Messages too (confirm: mcReadProd): the row there draws the reading, not what was written.
-  if (it.gaugeSlip && it.gauge === it.gaugeSlipTo) rec.issues.push({ tone: 'amber', code: 'gaugeplus', confirm: true, text: 'The gauge is written ' + it.gaugeSlip + ': read as ' + it.gauge.replace('X', '×') + '.' });
-  if (it.gaugeLeft && !it.gauge) rec.issues.push({ tone: 'amber', code: 'gaugeleft', confirm: true, text: '"' + it.gaugeLeft + '" is left in the part, not read as a gauge. If it is the gauge, correct it to ' + it.gaugeLeftAs + '.' });
+  if (it.gaugeSlip && it.gauge === it.gaugeSlipTo) rec.issues.push({ tone: 'amber', code: 'gaugeplus', text: 'The gauge is written ' + it.gaugeSlip + ': read as ' + it.gauge.replace('X', '×') + '.' });
+  if (it.gaugeLeft && !it.gauge) rec.issues.push({ tone: 'amber', code: 'gaugeleft', text: '"' + it.gaugeLeft + '" is not read as a gauge. If it is the part’s gauge, correct the part to ' + it.gaugeLeftAs + '.' });
   if (it.qty != null && (!it.unit || it.unitGuess)) rec.issues.push({ tone: 'amber', code: 'unit', text: 'No unit written: ' + it.qty + ' read as ' + (it.unit === 'KG' ? 'kg' : 'pieces') + '.' });
   if (it.dots) rec.issues.push({ tone: 'info', code: 'dots', text: 'Quantity left as dots in the message.' });
   if (!it.part) rec.issues.push({ tone: 'info', code: 'nopart', text: 'No part named: counted for the client, in no part\u2019s figures.' });

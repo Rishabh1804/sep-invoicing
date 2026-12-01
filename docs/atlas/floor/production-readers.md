@@ -131,12 +131,13 @@ shapes read wrong now read as corrected (P289; every example below is made up):
   against the corpus: four reads changed, each a correction (two loads a roll had lost, two time lines' client and line).
 - **1 Dec 2026.** A gauge's bracket written with "+" for its "×" ("52+10×64(20+5)--140 NOS": two digits, then one) straight after
   a size of two figures is the gauge, said amber (`gaugeplus`); the part had kept "(20+5)" and had no gauge. Only there: after a
-  size of three figures or a thread, or on a line that writes its gauge elsewhere, nothing is rewritten; a bracket that adds up
-  to the count after it ("(50+5)--55 NOS") or a three-figure sum ("(120+50)") is a sum. Any other such bracket on a line with
-  no gauge, the commonest being a part named by its kind and gauge alone ("RING(20+5)"), is **left in the part and said**
-  (`gaugeleft`), never read. Both are said on Production's review and, since the row there draws the reading and not what was
-  written, on Messages' confirm row too (`confirm` on the issue; `mcReadProd`, msgconfirm.js: the day's folded group opens, the
-  row carries the warning and *Open its review*). The export to 30 Nov holds no such bracket on a load line; the floor sent one
+  size of three figures or a thread ("260×45×4", "M11×35"), or on a line that writes its gauge elsewhere, nothing is rewritten,
+  and a bracket that adds up to the count after it ("(50+5)--55 NOS") is not rewritten either. Any such bracket left on a line
+  with no gauge is **said and never read** (`gaugeleft`): the commonest is a part named by its kind and gauge alone
+  ("RING(20+5)"). Not said: a sum with no size before it (the count after it, or three figures: "BOLT (120+50)"). Both ambers
+  are said on Production's review and, since the row there draws the reading and not what was written, on Messages' confirm
+  screen too, for a production message and for the work under a roll (`MC_SAY`, msgconfirm.js;
+  `docs/atlas/platform/messages-and-photos.md`). The export to 30 Nov holds no such bracket on a load line; the floor sent one
   on 1 Dec. P291.
 - **The loads a first reading missed** (the owner, 28 Nov 2026: *"Yes, update the reader too"*; Production → More → *Loads the reader
   missed*, `prodMissedFind`, `prodMissedAdd`). Every saved paste is read again by the reader as it is now; where it reads more loads

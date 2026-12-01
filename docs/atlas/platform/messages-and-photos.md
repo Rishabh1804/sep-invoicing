@@ -37,11 +37,19 @@ the last message of each kind the book holds). P253–P256.
   as a message with nothing in it, and the cut saved still open. P289.
 - **Messages copied on the phone** (the owner's paste, 1 Dec 2026; `relayWaYear`, relay.js): several messages copied in WhatsApp
   come as "[dd/mm, h:mm am] Name: text", with no year. Each such line is given the export's shape before a paste is split
-  (`relaySplit`, `prodSplit`, the stock reader), day first; the year is this one, or the last where that day has not come yet,
-  and a year the message's own head writes for that day is never overridden by the guess. A paste of nine had read as one
+  (`relaySplit`, `prodSplit`, the stock reader), day first; the year is this one, or the last where that day has not come yet
+  (two days or more ahead of the device's). There the guess gives way to a head that dates that same day to this year (a roll on
+  a device a day or two behind); a day already come keeps this year whatever its head writes, and the roll's year-slip rule says
+  so. Not covered: an out-time roll sent the day after its own, on a device two days behind. A paste of nine had read as one
   pickling message, the rolls' names as parts. P291. **Not yet seen from a phone**: what it writes when copying a message of an
   earlier year. If it adds the year ("[dd/mm/yy, h:mm am]"), that shape is read by the older bracket rule, month first, the
   other way round from this one; the first such paste settles it.
+- **A reading said on the confirm row** (1 Dec 2026; `MC_SAY`, `mcReadProd`, `mcRollWork`): a row draws what the reader read, not
+  what was written, so an amber about a gauge the reader rewrote or would not read (`gaugeplus`, `gaugeleft`,
+  `docs/atlas/floor/production-readers.md`) is drawn on the row as a warning, with *Open its review* on a production message.
+  A day's folded production group that holds one opens, and its summary counts them (*1 reading to check*); a roll whose work
+  holds one is not ticked from the start. Every other amber stays with the review: one production message in five carries one,
+  most of them a line not written. P291.
 - **The work written into a roll** (28 Nov 2026; `mcRollWork`) is read as Production reads a pasted roll, said on the roll's row
   (*Work: N loads, saved with the roll*) and saved with it; a load with a question leaves the work to its review, the roll saved, said
   once on the done screen (`data-mc-work-left`). It had never been saved from here. **A pickling time sent alone** ("Pickling time

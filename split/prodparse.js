@@ -170,16 +170,19 @@ function prodReadItem(line, idx) {
   s = s.replace(/(\d)\s*=\s*\(/g, '$1(').replace(/\)\s*=\s*(?=\d)/g, ') ');
   // "52+10X64(20+5)--140 NOS" (1 Dec 2026): a gauge's bracket written with "+" for its "×" (two digits, then one) straight after
   // a size of two figures is the gauge, said amber. The part had kept "(20+5)" and had no gauge, where a part may be priced by
-  // its gauge. Only there: a size of three figures or a thread ("300X75X3", "M8X1.25X30") has no gauge bracket, a line that
-  // writes its gauge elsewhere keeps that one, and a bracket that adds up to the count after it ("(50+5)--55 NOS") is a sum.
-  // Any other such bracket on a line with no gauge is left in the part and said, never read (the review's amber).
+  // its gauge. Only there: a size of three figures or a thread ("260X45X4", "M9X1.1X37", "M11X35") has no gauge bracket, a line
+  // that writes its gauge elsewhere keeps that one, and a bracket that adds up to the count after it ("(50+5)--55 NOS") is a
+  // sum. Any other such bracket on a line with no gauge is said and never read (the review's amber); a sum is said only after
+  // a size, where it may be the gauge of a small lot.
   var gp = /\(\s*(\d{2})\s*\+\s*(\d)\s*\)/.exec(s), gaugeSlip = null, gaugeLeft = null;
   if (gp) {
     var gpPre = s.slice(0, gp.index), gpPost = s.slice(gp.index + gp[0].length), gpCount = /^\s*(?:-{1,3}|_{2}|=|:)?\s*(\d+(?:\.\d+)?)/.exec(gpPost);
     var gpSum = gpCount && parseFloat(gpCount[1]) === +gp[1] + +gp[2];
-    if (!gpSum && !lineGauge(gpPre + ' ' + gpPost)) {
-      if (/(?:^|[^0-9X.])\d{2,3}(?:\s*\+\s*\d{1,2})?\s*X\s*\d{2,3}\s*$/i.test(gpPre)) { gaugeSlip = gp[0]; s = gpPre + '(' + gp[1] + 'X' + gp[2] + ')' + gpPost; }
-      else gaugeLeft = gp[0];
+    var gpThird = /\d\s*X\s*[\d.]+\s*X\s*[\d.]+\s*$/i.test(gpPre) || /\bM\s*\d+(?:\.\d+)?\s*X\s*[\d.]+\s*$/i.test(gpPre);
+    var gpSize = !gpThird && /(?:^|[^0-9X.])\d{2,3}(?:\s*\+\s*\d{1,2})?\s*X\s*\d{2,3}\s*$/i.test(gpPre);
+    if (!lineGauge(gpPre + ' ' + gpPost)) {
+      if (gpSize && !gpSum) { gaugeSlip = gp[0]; s = gpPre + '(' + gp[1] + 'X' + gp[2] + ')' + gpPost; }
+      else if (gpSize || !gpSum) gaugeLeft = gp[0];
     }
   }
   var out = { part: '', gauge: '', qty: null, unit: null, qty2: null, unit2: null, qtySrc: null, rework: false, dots: false };
@@ -607,9 +610,8 @@ function prodItemRecord(it, group, raw, n, date, noDate) {
   rec.clientHow = how || '';
   if (rec.clientId == null) rec.issues.push({ tone: 'red', code: 'client', text: rec.client ? '"' + rec.client + '" is not a client in the book. Pick the client, or keep it as written.' : 'No client written above this line. Pick the client.' });
   else if (how === 'read-as') rec.issues.push({ tone: 'amber', code: 'readas', text: '"' + rec.client + '" read as ' + rec.clientName + '.' });
-  // Both are said where a message is ticked in Messages too (confirm: mcReadProd): the row there draws the reading, not what was written.
-  if (it.gaugeSlip && it.gauge === it.gaugeSlipTo) rec.issues.push({ tone: 'amber', code: 'gaugeplus', confirm: true, text: 'The gauge is written ' + it.gaugeSlip + ': read as ' + it.gauge.replace('X', '×') + '.' });
-  if (it.gaugeLeft && !it.gauge) rec.issues.push({ tone: 'amber', code: 'gaugeleft', confirm: true, text: '"' + it.gaugeLeft + '" is left in the part, not read as a gauge. If it is the gauge, correct it to ' + it.gaugeLeftAs + '.' });
+  if (it.gaugeSlip && it.gauge === it.gaugeSlipTo) rec.issues.push({ tone: 'amber', code: 'gaugeplus', text: 'The gauge is written ' + it.gaugeSlip + ': read as ' + it.gauge.replace('X', '×') + '.' });
+  if (it.gaugeLeft && !it.gauge) rec.issues.push({ tone: 'amber', code: 'gaugeleft', text: '"' + it.gaugeLeft + '" is not read as a gauge. If it is the part’s gauge, correct the part to ' + it.gaugeLeftAs + '.' });
   if (it.qty != null && (!it.unit || it.unitGuess)) rec.issues.push({ tone: 'amber', code: 'unit', text: 'No unit written: ' + it.qty + ' read as ' + (it.unit === 'KG' ? 'kg' : 'pieces') + '.' });
   if (it.dots) rec.issues.push({ tone: 'info', code: 'dots', text: 'Quantity left as dots in the message.' });
   if (!it.part) rec.issues.push({ tone: 'info', code: 'nopart', text: 'No part named: counted for the client, in no part\u2019s figures.' });

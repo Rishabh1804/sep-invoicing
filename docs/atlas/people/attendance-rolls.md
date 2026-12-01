@@ -203,8 +203,11 @@ From every roll in the group's export (P289; the production side is `docs/atlas/
 - **A hand named twice under one heading** is said, amber: one of the two may be someone else (a 6 AM block of four named one hand
   twice, and the fourth was booked to 8:30).
 - **A line with a count or a weight** ("MORNING RING 260 NOS") is never a slot heading, wherever it stands.
-- **A line about the next day** ("NEXT DAY GENERAL SHIFT ONLY", "TOMORROW …", "KAL …"; a roll's last line, 1 Dec 2026) is a note
-  of the roll, kept with its notes, never one of its slot headings: it had read as the 8:30 shift's heading. **Names under it, up
-  to the roll's next heading, are the next day's**: none is booked for this day, said once, amber (under an absent list they had
-  read absent, though in that morning). A heading that writes a clock with its night or hold ("NEXT DAY 6:00 AM NIGHT HOLD") is
-  the roll's own heading. P291.
+- **A line about the next day** ("NEXT DAY GENERAL SHIFT ONLY", "TOMORROW …"; a roll's last line, 1 Dec 2026) is a note of the
+  roll, kept with its notes, never one of its slot headings: it had read as the 8:30 shift's heading. **Everything under it, up to
+  the roll's next slot heading, dated line or out-time head, is the next day's**: no name is booked for this day, no EXTRA books
+  a block, no "all out" sets an out-time, said once, amber (under an absent list its names had read absent, though in that
+  morning; an EXTRA had been booked to the crew above the line). A line's or an absent list's heading does not end it: the next
+  day's hands are written by their lines. A heading that writes a clock with its night or hold ("NEXT DAY 6:00 AM NIGHT HOLD")
+  is the roll's own heading. "Kal" is not read so: it is yesterday as well as tomorrow, and no roll to 30 Nov writes any of the
+  three. P291.

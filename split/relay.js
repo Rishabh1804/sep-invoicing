@@ -313,9 +313,11 @@ function relayWaYear(text, today) {
     var d = +m[2], mo = +m[3];
     if (mo > 12 && d <= 12) { var x = d; d = mo; mo = x; }
     var y = +today.slice(0, 4), iso = isoFromDmy(d, mo, y);
-    if (!iso) return line;
-    // A day still ahead is last year's, unless the message's own head dates it to this year ("[dd/mm, …] Name: dd/mm/yy/ IN TIME"
-    // on a device a day or two behind): a guessed year never beats one the message writes for that same day.
+    // 29 February copied in a year that has none is last year's.
+    if (!iso) { if (!isoFromDmy(d, mo, y - 1)) return line; y--; iso = isoFromDmy(d, mo, y); }
+    // A day still ahead is last year's, unless the message's own head dates that same day to this year ("[dd/mm, …] Name:
+    // dd/mm/yy/ IN TIME" on a device a day or two behind): there the guess gives way. A day already come keeps this year
+    // whatever the head writes; the roll's own year-slip rule says a head that names another.
     if (iso > isoAddDays(today, 1)) {
       var wr = line.slice(m[0].length).match(/^[^:\n]{1,40}:\s*(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})(?!\d)/);
       if (!(wr && +wr[1] === d && +wr[2] === mo && (wr[3].length === 2 ? 2000 + +wr[3] : +wr[3]) === y)) y--;
@@ -563,6 +565,19 @@ function parseRelayRoll(text, roster, sentOn, opts) {
       }
     }
 
+    // Under a line about the next day ("NEXT DAY GENERAL SHIFT ONLY", below): every line up to the roll's next slot heading, dated
+    // line or out-time head is the next day's, and nothing of it is booked for this day: not a name, not an EXTRA, not an "all
+    // out", not a line or an absent list (the next day's hands by their lines). Said once, amber.
+    if (st.nextDay) {
+      var ndHead = !/^0*\d{1,2}\s*[)\].]/.test(bare) && !/\d\s*(?:nos|no|pcs|pc|kgs?)\b/i.test(bare) ? relaySlotOrArea(bare) : null;
+      if ((ndHead && ndHead.slot) || (/^out\s*-*\s*time(?![a-z])/i.test(bare) && !/\d{1,2}\/\d{1,2}/.test(bare))) st.nextDay = null;
+      else {
+        ln.role = 'note'; ln.read = 'Under the next day’s line: not booked for this day';
+        if (!st.nextDaySaid) { st.nextDaySaid = true; out.issues.push({ tone: 'amber', n: ln.n, text: 'The lines under "' + st.nextDay + '" are read as the next day’s: nothing under it is booked for this day. If they are this day’s, move that line.' }); }
+        return;
+      }
+    }
+
     // EXTRA hours: booked to the section it sits in. A number that is a clock time is not hours: "EXTRA 5 PM TO 6 AM"
     // read as 5 hours (the QA of 30 Sep 2026, on a roll of 25 Sep). Such a tag writes a span and no hours, and is kept at
     // 0 h and asked about, never given hours the roll did not write.
@@ -645,7 +660,7 @@ function parseRelayRoll(text, roster, sentOn, opts) {
     // The time may run on ("Out time5:00 pm"): relayKind's test of the same word (the QA chain, 2 Oct 2026).
     if (/^out\s*-*\s*time(?![a-z])/i.test(bare) && !/\d{1,2}\/\d{1,2}/.test(bare)) {
       var ot2 = relayTimes(bare);
-      st.mode = 'out'; st.nextDay = null;
+      st.mode = 'out';
       st.slot = { start: null, end: ot2.length ? relayOutMin(ot2[0]) : null, label: bare };
       newSection([], null); st.sec.slotOnly = true;
       ln.role = 'head'; ln.read = 'Out-times from here';
@@ -684,15 +699,10 @@ function parseRelayRoll(text, roster, sentOn, opts) {
     // "MORNING RING 260 NOS" (a client's work, its name a slot word) is work, not a slot's heading: a line with a
     // count or a weight heads nothing, wherever it stands. It had closed the night above it as a slot of its own.
     // "NEXT DAY GENERAL SHIFT ONLY" (a roll's last line, 1 Dec 2026): a line about another day is a note of this roll, never one
-    // of its slot headings. It had read as the 8:30 shift's heading. Names written under it, up to the roll's next heading, are
-    // the next day's: none is booked for this day, said once (under an absent list they had read absent, though in that morning).
+    // of its slot headings. It had read as the 8:30 shift's heading. What is written under it is the next day's (above; under an
+    // absent list its names had read absent, though in that morning).
     // A heading that writes a clock with its night or hold ("NEXT DAY 6:00 AM NIGHT HOLD") is this roll's own and is read as one.
-    if (st.nextDay && (numbered || hit)) {
-      ln.role = 'note'; ln.read = 'Under the next day’s line: not booked for this day';
-      if (!st.nextDaySaid) { st.nextDaySaid = true; out.issues.push({ tone: 'amber', n: ln.n, text: 'The names under "' + st.nextDay + '" are read as the next day’s: none of them is booked for this day. If they are this day’s, move that line.' }); }
-      return;
-    }
-    if (!numbered && !hit && /^[\s\-_=*.]*(?:next\s*day|tomorrow|kal\s)/i.test(bare) && !(/night|hold/i.test(bare) && relayTimes(bare).length)) {
+    if (!numbered && !hit && /^[\s\-_=*.]*(?:next\s*day|tomorrow)/i.test(bare) && !(/night|hold/i.test(bare) && relayTimes(bare).length)) {
       ln.role = 'note'; ln.read = 'A note about the next day';
       day(st.iso).notes.push(bare);
       st.nextDay = bare; st.nextDaySaid = false;
@@ -702,7 +712,6 @@ function parseRelayRoll(text, roster, sentOn, opts) {
 
     if (!hit && !numbered && isHeaderish) {
       var kindH = isHeaderish;
-      st.nextDay = null;
       // A line's night on the schedule (shifts.js): a night heading that writes no time is the schedule's night, and one that
       // writes one keeps the schedule's other end, where 8 PM to 6 AM was the night hold's.
       // A heading that writes an evening start running past midnight ("6 PM TO 6 AM VAT A 1") is the night too.

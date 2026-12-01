@@ -19,7 +19,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <!-- Appearance before first paint (§3.2): the device's theme and palette, so nothing flashes in the wrong colours. -->
 <script>(function(){try{var d=document.documentElement,t=localStorage.getItem("sep_inv_theme"),p=localStorage.getItem("sep_inv_palette");if(t==="light"||t==="dark")d.dataset.theme=t;d.dataset.palette=(p==="teal"||p==="terracotta")?p:"zinc";}catch(e){document.documentElement.dataset.palette="zinc";}})();</script>
-<meta name="app-build" content="ca0a4803">
+<meta name="app-build" content="4d5646b2">
 <style>
 /* ===== DESIGN TOKENS (design system v2.0 — docs/SEP_INVOICING_DESIGN_PRINCIPLES.md §3) ===== */
 /* Theme: colour-scheme decides every light-dark() below. <html data-theme> is set before first paint
@@ -1931,6 +1931,9 @@ details.inv-row-fold[open] > summary::after { transform: translateY(-25%) rotate
 .inv-row-flow { flex-wrap: wrap; }
 .inv-row-flow > .inv-row-main { flex: 1 1 var(--col-sm-w); }
 .inv-row-flow > .inv-row-end { margin-left: auto; }
+/* An end that is words marked to wrap takes the row's width at most, and wraps in it: unshrinkable, a sentence for a figure ran
+   past its row (a to-do's "Loss with labour fixed", P274). A figure's own one-line rule (inv-num) gives way to the mark. */
+.inv-row-flow > .inv-row-end.inv-row-wrap { flex-shrink: 1; min-width: 0; max-width: 100%; white-space: normal; }
 /* A row's actions as an end of their own: on the phone they take a line under the row, right-aligned, so the buttons never
    squeeze the title and meta into a sliver (a credit note's Reference / Cancel). */
 body:not(.inv-desktop) .inv-row-flow > .inv-row-actions { flex-basis: 100%; justify-content: flex-end; }
@@ -33272,6 +33275,24 @@ function stockParseDelivery(out, lines) {
 // "14) …" or "14. …"; a dot followed by a digit is a decimal, not a number's end ("80.5 LTR available", a wrapped
 // line, read as item 80).
 var STOCK_ITEM_RE = /^\s*(\d{1,2})\s*(?:\)|\.(?!\d))\s*(.*)$/;
+// A line that is a whole item by itself: a name of letters first, then a figure with its unit (parseStockMessage).
+var STOCK_HAS_FIG_RE = new RegExp('\\d+(?:\\.\\d+)?\\s*(?:' + Object.keys(STOCK_UNITS).join('|') + ')\\b', 'i');
+var STOCK_WHOLE_RE = new RegExp('^[A-Za-z][A-Za-z0-9 .&()-]*?\\s\\d+(?:\\.\\d+)?(?:\\s*[-+=]\\s*\\d+(?:\\.\\d+)?)*\\s*(?:' + Object.keys(STOCK_UNITS).join('|') + ')\\b', 'i');
+var STOCK_NOT_A_NAME = { TODAY: 1, AAJ: 1, KAL: 1, MORNING: 1, NOON: 1, AFTERNOON: 1, EVENING: 1, NIGHT: 1, DAY: 1, AFTER: 1, BEFORE: 1,
+  AT: 1, TOTAL: 1, GRAND: 1, REMAINING: 1, REMAIN: 1, LESS: 1, PLUS: 1, MINUS: 1, OLD: 1, NEW: 1, STOCK: 1, OPENING: 1, CLOSING: 1,
+  LEFT: 1, FROM: 1, TO: 1, IN: 1, OUT: 1, ONLY: 1, NET: 1 };
+/* A line that is a whole item by itself: a name of three letters or more, none of them a word of the working, a time of day or a
+   bath, and not the item above's own name, then a figure with its unit. Anything else is the line above's wrap, as it always was. */
+function stockWholeItem(line, above) {
+  var s = String(line || '').trim();
+  if (!STOCK_WHOLE_RE.test(s)) return false;
+  var name = s.replace(/\s*\d[\s\S]*$/, '').trim(), words = name.toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
+  if ((name.match(/[A-Za-z]/g) || []).length < 3) return false;
+  if (words.some(function(w) { return STOCK_KEYWORDS[w] || STOCK_NOT_A_NAME[w]; })) return false;
+  if (new RegExp(STOCK_BATH_NAME_RE.source, 'i').test(name)) return false;
+  var k = stockKey(name), ak = stockKey(String(above || '').split('\n')[0].replace(/\s*\d[\s\S]*$/, ''));
+  return !(k && ak && (k === ak || k.indexOf(ak + ' ') === 0 || ak.indexOf(k + ' ') === 0));
+}
 
 /* The whole message → its window, its sender if the WhatsApp line came with
    it, and one entry per numbered line. */
@@ -33283,12 +33304,23 @@ function parseStockMessage(text) {
   if (first) { out.sentBy = first.sentBy; out.sentOn = first.sentOn; }
   var lines = msgs.map(function(m) { return m.text; }).join('\n').split('\n');
   if (lines.some(function(l) { return STOCK_DELIVERY_RE.test(l) && !STOCK_ITEM_RE.test(l); })) return stockParseDelivery(out, lines);
-  var cur = null, dates = [];
-  lines.forEach(function(line) {
+  var cur = null, dates = [], lastNumbered = -1;
+  lines.forEach(function(line, li) { if (STOCK_ITEM_RE.test(line)) lastNumbered = li; });
+  lines.forEach(function(line, li) {
     if (!line.trim() || /^[\s.\-_*]+$/.test(line)) return;
     var im = line.match(STOCK_ITEM_RE);
     if (im) {
       cur = { n: +im[1], raw: im[2].trim() };
+      out.lines.push(cur);
+      return;
+    }
+    // "9) ACID 40 LTR" / "SODA 25 KG" (30 Nov 2026): a line with no number that is a whole item of its own (a name, then a figure
+    // with its unit), under a numbered line that already has its figure, is the next item, not a wrap of that line. It had been
+    // joined to the line above, whose closing then read as the next item's figure, and the next item was lost. A wrap ("80.5 LTR
+    // available") starts with no name, and a line whose own figure is still to come takes what follows it.
+    // Only after the last numbered line: one between two numbered lines would take a number already used.
+    if (cur && li > lastNumbered && stockWholeItem(line, cur.raw) && STOCK_HAS_FIG_RE.test(cur.raw.split('\n').pop())) {
+      cur = { n: cur.n + 1, raw: line.trim(), unnumbered: true };
       out.lines.push(cur);
       return;
     }
@@ -33308,6 +33340,7 @@ function parseStockMessage(text) {
     for (var k in p) l[k] = p[k];
     l.key = stockKey(l.name);
     if (l.bathFromLine) l.issues.push({ level: 'amber', code: 'usebath', text: 'No bath written by this use: ' + l.bathFromLine + ', the one its line names.' });
+    if (l.unnumbered) l.issues.push({ level: 'amber', code: 'unnumbered', text: 'Written with no number: read as an item of its own, number ' + l.n + '.' });
   });
   return out;
 }
@@ -42518,11 +42551,13 @@ function todoOpenApp(key) {
   var s = todoData().snoozes[key];
   // The task's head is a flush panel: its title, why it was raised, then the figures it was
   // raised on as rows (label, and the figure mono at the end). What clears it is a callout.
+  // A figure that is a sentence (a loss as a range, with what it rests on) takes the line under its label and wraps there: on a
+  // 360px phone it had run past the dialog and left its label no width (P274, seen on the 1st of a month).
   var h = '<div class="inv-panel inv-panel-flush" data-todo-facts><div class="inv-panel-head"><span class="inv-row-main">' +
     '<span class="inv-panel-title">' + escHtml(t.title) + '</span><span class="inv-row-meta inv-row-wrap">' + escHtml(t.why) + '</span></span>' +
     '<span class="inv-dot inv-dot-' + uiTone(t.tone) + '">' + (TODO_TONE_WORD[t.tone] || 'To know') + '</span></div>' +
     t.facts.map(function(f) {
-      return '<div class="inv-row inv-row-auto"><span class="inv-row-main inv-row-meta inv-row-wrap">' + escHtml(f[0]) + '</span>' +
+      return '<div class="inv-row inv-row-auto inv-row-flow"><span class="inv-row-main inv-row-meta inv-row-wrap">' + escHtml(f[0]) + '</span>' +
         '<span class="inv-row-end inv-num inv-row-wrap">' + escHtml(f[1]) + '</span></div>';
     }).join('') + '</div>' +
     // What can be done about it, each move with its button (advice.js); a rule with none keeps its one button below.
@@ -46278,7 +46313,12 @@ function msgOtherSort(text, first) {
   var lines = text.split('\n').map(function(l) { return l.trim(); }).filter(Boolean);
   var qty = /\d+(?:\.\d+)?\s*(?:nos|no|pcs|kg|kgs)\b/i;
   if (MSG_CAPTION_RE.test(text)) return { kind: 'other', conf: 0.6, why: 'a photo’s caption: no reader takes it' };
+  // "For barrel" sent alone (30 Nov 2026): read as the line of the same hand's pickling message just before it (prodPairLineAlone).
+  if (lines.length === 1 && typeof prodLineAlone === 'function' && prodLineAlone(text)) return { kind: 'other', conf: 0.6, why: 'a line sent alone: the line of the pickling message just before it' };
   if (/^\s*\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{2,4}\/*\s*(?:sunday\s*of+|holiday|off\b|chhutti|closed)/i.test(first) && lines.length <= 3) return { kind: 'other', conf: 0.6, why: 'a dated notice that the plant is off' };
+  // "DD/MM/YY/ SUNDAY / ------CLOSE------" (30 Nov 2026): the day on its line, the word on the next. It had been "Not read", no word.
+  if (/^\s*\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{2,4}\/*\s*(?:sunday|holiday)?\s*$/i.test(first) && lines.length <= 3 &&
+    lines.slice(1).some(function(l) { return /^[\s\-_*]*(?:closed?|off|holiday|chhutti|band)[\s\-_*]*$/i.test(l); })) return { kind: 'other', conf: 0.6, why: 'a dated notice that the plant is off' };
   if (/^\s*[a-z]*\s*production\b/i.test(first) && lines.slice(1).some(function(l) { return qty.test(l); })) return { kind: 'other', conf: 0.2, like: 'production', why: 'a production block sent apart from its roll: no reader takes it alone' };
   if (lines.length >= 2 && lines.length <= 6 && /-{1,}\s*\d{1,2}[:.]\d{2}\s*(?:a\.?m|p\.?m)?\.?\s*$/i.test(lines[lines.length - 1])) return { kind: 'other', conf: 0.2, like: 'pickling', why: 'a load and a time, with no “pickling time” written' };
   if (/\bin\s*c?o?ming\b/i.test(first) && typeof PROD_CHEM_IN_RE !== 'undefined' && PROD_CHEM_IN_RE.test(first)) return { kind: 'other', conf: 0.3, like: 'stock', why: 'a chemical delivery with no figures' };
@@ -47792,7 +47832,10 @@ function mcReadRoll(rec, o) {
     Object.keys(d.people || {}).forEach(function(id) { var st = d.people[id].st; c[st] = (c[st] || 0) + 1; });
     var cov = 0, blocks = 0, bh = 0;
     (d.extra || []).forEach(function(x) { if (x.kind === 'block') { blocks++; bh += Number(x.hours) || 0; } else cov += Number(x.hours) || 0; });
-    var t = [attDayName(iso) + ' ' + stockShortDate(iso) + ': ' + c.P + ' present' + (c.H ? ', ' + c.H + ' half day' : '') + (c.A ? ', ' + c.A + ' absent' : '')];
+    // "OUT TIME / 5:00 PM / ALL OUT" (30 Nov 2026): no one named, everyone out at that time. It had said "0 present".
+    // Never where a name on the roll was not matched (a red line): that roll named someone, and "0 present" stands beside the question.
+    var allOut = !c.P && !c.H && !c.A && d.restOut != null && !o.red.length;
+    var t = [attDayName(iso) + ' ' + stockShortDate(iso) + ': ' + (allOut ? 'all out at ' + relayClockLabel(d.restOut) : c.P + ' present' + (c.H ? ', ' + c.H + ' half day' : '') + (c.A ? ', ' + c.A + ' absent' : ''))];
     if (cov) t.push('EXTRA ' + formatNum(cov, cov % 1 ? 1 : 0) + ' h on the 8:30 shift');
     if (blocks) t.push(todoPlural(blocks, 'block') + ', ' + formatNum(bh, bh % 1 ? 1 : 0) + ' h');
     o.what.push(t.join(' · '));
@@ -47827,9 +47870,30 @@ function mcTimeAlone(rec, m) {
   m.read.items = hit.read.items;
   m.read.notes = hit.read.notes;
 }
+/* The same hand's messages of that day, sent after this one: a line sent alone just after it (prodPairLineAlone), and a load it
+   lists with no client or no time that a later message lists whole (prodPairResent), said amber. Read here as a paste of both is. */
+function mcLaterSame(rec, m) {
+  if (!m || m.kind !== 'pickling') return;
+  // After this one: a later minute, or the same minute and further down the store (the export's order). A message set aside, a
+  // repeat or an older one kept to learn from says nothing about this one.
+  var store = msgStore(), mine = mcMin(rec), at = store.indexOf(rec);
+  var after = store.map(function(x, i) { return { x: x, i: i, min: mcMin(x) }; }).filter(function(o) {
+    var x = o.x;
+    if (x === rec || x.sentOn !== rec.sentOn || (x.sentBy || '') !== (rec.sentBy || '') || x.status === 'skipped' || x.status === 'dup' || x.status === 'learn') return false;
+    return mine == null || o.min == null ? o.i > at : o.min > mine || (o.min === mine && o.i > at);
+  }).sort(function(a, b) { return ((a.min || 0) - (b.min || 0)) || (a.i - b.i); });
+  var next = after[0], dest = next ? prodLineAlone(next.x.text) : null;
+  if (dest && (mine == null || next.min == null || next.min - mine <= PROD_LINE_ALONE_MIN)) prodGiveLine(m, dest, next.min);
+  var later = [];
+  after.forEach(function(o) {
+    if (mcKindOf(o.x) !== 'pickling') return;
+    parseProdPaste(mcWaText(o.x), prodCtx()).forEach(function(xm) { later = later.concat(prodLaterWhole(xm.read.items, o.min)); });
+  });
+  if (later.length) prodMarkResent(m, later);
+}
 function mcReadProd(rec, o) {
   var msgs = parseProdPaste(mcWaText(rec), prodCtx()), items = 0;
-  if (msgs.length === 1) mcTimeAlone(rec, msgs[0]);
+  if (msgs.length === 1) { mcTimeAlone(rec, msgs[0]); mcLaterSame(rec, msgs[0]); }
   o.review = 'prod';
   msgs.forEach(function(m) { items += m.read.items.length; });
   o.key = msgs.map(function(m) { return m.hash; }).join('|');
@@ -48290,7 +48354,7 @@ async function mcSave() {
       msgs.length += mine;
     });
     msgs = parseProdPaste(prod.map(function(r) { return mcWaText(r.rec); }).join('\n'), prodCtx());
-    spans.forEach(function(sp) { if (sp.to - sp.from === 1) mcTimeAlone(sp.r.rec, msgs[sp.from]); });
+    spans.forEach(function(sp) { if (sp.to - sp.from === 1) { mcTimeAlone(sp.r.rec, msgs[sp.from]); mcLaterSame(sp.r.rec, msgs[sp.from]); } });
     var rv = { msgs: msgs, choices: {} }, res = prodReviewResolve(rv);
     if (res.red) {
       // A question only the whole set raises: that message is left to its review, and the rest read again.
@@ -49624,8 +49688,27 @@ function prodKind(text) {
 
 /* A time as the floor writes it, in minutes. Three-digit hours ("109:00AM") are a slip, never read as 9:00; a
    time with no AM/PM takes the reading closest before the moment it was posted. */
+/* A clock written with AM or PM and no colon ("245 pm", "1015 AM"), the first figure of its text: the same text with the colon in.
+   The readers that take a clock off its line (the pickling time's, the incoming head's) read it after this, so the clock's last
+   digits are never left on the line as a part. */
+function prodColonClock(text) {
+  var s = String(text == null ? '' : text), nc = /(^|[^\d:.;])(\d{1,2})([0-5]\d)(\s*(?:a\.?\s?m|p\.?\s?m)\b)/i.exec(s);
+  if (!nc || +nc[2] < 1 || +nc[2] > 12 || /\d/.test(s.slice(0, nc.index))) return { text: s, changed: false };
+  return { text: s.slice(0, nc.index) + nc[1] + nc[2] + ':' + nc[3] + nc[4] + s.slice(nc.index + nc[0].length), changed: true, written: (nc[2] + nc[3] + nc[4]).trim() };
+}
+/* Said on the time read from it: alone, or after what the clock itself raised (a slipped AM or PM, a time later than the post). */
+function prodSayNoColon(r, written) {
+  if (!r || r.min == null) return r;
+  var say = 'Written "' + written + '" with no colon: read as ' + relayClockLabel(r.min) + '.';
+  r.issue = r.issue ? Object.assign({}, r.issue, { tone: r.issue.tone === 'info' ? 'amber' : r.issue.tone, text: r.issue.text + ' ' + say }) : { tone: 'amber', code: 'nocolon', text: say };
+  return r;
+}
 function prodTimeOf(frag, sentAt) {
   var s = String(frag || '').replace(/\d{1,2}\/\d{1,2}\/\d{2,4}\/?/g, ' ');
+  // "Pickling time 245 pm" (30 Nov 2026's review): a clock of three or four digits with AM or PM and no colon is that clock, said
+  // amber. It had been left unread, and the load saved with no time.
+  var cc = prodColonClock(s);
+  if (cc.changed) return prodSayNoColon(prodTimeOf(cc.text, sentAt), cc.written);
   var m = /(\d{1,3})\s*(?:[:.;]\s*(\d{1,2}))?\s*(a\.?\s?m\.?|p\.?\s?m\.?)?/i.exec(s);
   if (!m) return { min: null };
   var h = +m[1], mm = m[2] != null ? +m[2] : 0, ap = m[3] ? (/p/i.test(m[3]) ? 'pm' : 'am') : '';
@@ -49731,14 +49814,16 @@ function prodReadItem(line, idx) {
     if (toks[1]) { out.qty2 = parseFloat(toks[1].num); out.unit2 = toks[1].unit; }
   } else {
     // "47×53=20×5=90 VAT A 1": the line written after a figure with no unit is not the figure's (parsePickling takes it as the line).
-    var tail = /^(.*?[A-Za-z0-9)\]])\s*(?:-{1,3}|_{2}|=)\s*(\d+(?:\.\d+)?)\s*$/.exec(s.replace(PROD_LINE_END_RE, ''));
+    var tail = /^(.*?[A-Za-z0-9)\]])\s*(?:-+|_{2,}|=)\s*(\d+(?:\.\d+)?)\s*$/.exec(s.replace(PROD_LINE_END_RE, ''));
     // No unit written: a figure with decimals is weighed ("188CD-45.240"), a whole one counted. Said on the review.
     if (tail) { partText = tail[1]; out.qty = parseFloat(tail[2]); out.qtySrc = 'written'; out.unit = /\.\d/.test(tail[2]) ? 'KG' : 'NOS'; out.unitGuess = true; }
     else if (/\.{3,}\s*$/.test(s)) { partText = s.replace(/\.{3,}\s*$/, ''); out.dots = true; }
   }
-  partText = partText.replace(/\s*(?:-{1,3}|_{2}|=|,)\s*$/, '').replace(/\(\s*now\s*\)/i, '').trim();
+  // "9102-4417----80 kg" (30 Nov 2026): a dash run of any length between the part and its figure. Three were taken, and the part
+  // kept the fourth ("9102-4417-").
+  partText = partText.replace(/\s*(?:-+|_{2,}|=|,)\s*$/, '').replace(/\(\s*now\s*\)/i, '').trim();
   // A client written at the front: the longest run of up to three words that names one ("Delta--4242" is two).
-  partText = partText.replace(/^([A-Za-z][A-Za-z.&]*)-{2,3}(?=[A-Za-z0-9])/, '$1 ');
+  partText = partText.replace(/^([A-Za-z][A-Za-z.&]*)-{2,}(?=[A-Za-z0-9])/, '$1 ');
   var words = partText.split(/\s+/).filter(Boolean), alpha = 0;
   while (alpha < words.length && alpha < 3 && /^[A-Za-z][A-Za-z.&]*$/.test(words[alpha])) alpha++;
   var peel = function(exact) {
@@ -49840,7 +49925,7 @@ function parsePickling(msg, ctx) {
   // A pickling time with nothing listed above it heads the loads under it (26 Nov 2026: "VAT 2 PICKLING TIME 4:10 PM / 52×64(20×5)
   // =150 NOS"; "NOVA PICKLING TIME 11:40 AM / 48×57…"): each takes it as its own time, until another time, an incoming block or a
   // line heading. Under a time that closed loads above it, the loads under it wait for the next time, as before.
-  var headT = null, headNote = null;
+  var headT = null, headNote = null, waitFrom = null;
   // A line that is only a figure and its unit ("1000 NOS"): the quantity of the load written above it, never a part.
   var bareQty = function(l) { var r = prodReadItem(l || '', null); return !r.part && r.qty != null; };
   // Sent after midnight with no date written, a load pickled in the evening is the evening before ("RING--240 nos /
@@ -49871,6 +49956,21 @@ function parsePickling(msg, ctx) {
   // time at all, so material that arrived at 8:45 read as arriving at no time once a second block followed.
   var flushOpen = function() {
     if (!pendingParts.length) return;
+    // Loads listed after an incoming block's pickling time, with no time of their own (30 Nov 2026; the same hand had written two
+    // so three days before, pickled the next morning by another hand at another count): arrived at the block's time and waiting,
+    // said amber. Read as pickled with no time, they were counted again when the message that pickles them came.
+    if (mode === 'pickled' && waitFrom) {
+      // A load that carries a line (its own, or its block's) is going somewhere: pickled, its time asked, the line kept, as before.
+      var lined = function(it) { return !!(it.dest || blockDest); };
+      var own = pendingParts.filter(function(it) { return it.ownTime || lined(it); }), wait = pendingParts.filter(function(it) { return !it.ownTime && !lined(it); });
+      if (own.length) {
+        own.forEach(function(it) { if (!it.ownTime) it.issues.push({ tone: 'amber', code: 'notime', text: 'No pickling time written under it.' }); });
+        pendingParts = own; flush('pickled', null);
+      }
+      wait.forEach(function(it) { it.issues.push({ tone: 'amber', code: 'waiting', text: 'Listed after its block’s pickling time, with none of its own: read as arrived' + (waitFrom.min != null ? ' at ' + relayClockLabel(waitFrom.min) : '') + ', not yet pickled.' }); });
+      pendingParts = wait; flush('arrived', waitFrom);
+      return;
+    }
     pendingParts.forEach(function(it) { if (!it.ownTime && (mode !== 'arrived' || !arrivedAt || arrivedAt.min == null)) it.issues.push({ tone: 'amber', code: 'notime', text: mode === 'arrived' ? 'Arrived: no time written.' : 'No pickling time written under it.' }); });
     flush(mode, mode === 'arrived' ? arrivedAt : null);
   };
@@ -49891,12 +49991,16 @@ function parsePickling(msg, ctx) {
       return;
     }
     if (prodIsPowerLine(line)) { prodPowerStep(power, line, raw, n, date, msg.sentAt, items, notes); return; }
+    // A clock with no colon on a time's line or an incoming head: the colon goes in before the clock is taken off the line.
+    var lcc = prodIsIncomingLine(line) || prodIsTimeLine(line) ? prodColonClock(line.replace(/^.*?(t\w*me(?:s\b)?|rime)/i, '')) : { changed: false };
+    if (lcc.changed) line = line.slice(0, line.length - line.replace(/^.*?(t\w*me(?:s\b)?|rime)/i, '').length) + lcc.text;
     if (prodIsIncomingLine(line)) {
       flushOpen();
-      headT = null; headNote = null;
+      headT = null; headNote = null; waitFrom = null;
       mode = 'arrived';
       var afterHead = line.replace(/^.*?(t\w*me|rime)/i, '');
       arrivedAt = prodTimeOf(afterHead, msg.sentAt);
+      if (lcc.changed) prodSayNoColon(arrivedAt, lcc.written);
       // "IncomingMaterial time 4:15 pm SUPPORT(3319)--1000 Nos": a part written on the head line itself.
       var tail = afterHead.replace(/^\s*\d{1,2}\s*(?:[:.]\s*\d{2})?\s*(?:a\.?\s?m\.?|p\.?\s?m\.?)?/i, '').trim();
       if (/[A-Za-z]/.test(tail) && /\d/.test(tail)) pendingParts.push(prodItemRecord(prodReadItem(tail, ctx.clients), group || lastGroup, raw, n, date, noDate));
@@ -49909,6 +50013,7 @@ function parsePickling(msg, ctx) {
       var tck = PROD_CLOCK_RE.exec(tAfter);
       if (tck && /[A-Za-z]/.test(tAfter.slice(0, tck.index))) { tMid = tAfter.slice(0, tck.index).replace(/^[\s.:*-]+|[\s.:*-]+$/g, ''); tAfter = tAfter.slice(tck.index); }
       var t = prodTimeOf(tAfter, msg.sentAt);
+      if (lcc.changed) prodSayNoColon(t, lcc.written);
       var re = /\bre[-\s]*p/i.test(line);
       // "VAT A 2 PICKLING TIME 2:40 PM 52×64=20×5=120" (owner, 25 Nov 2026): the line written before the time is where the loads
       // are going, and a load written after the time is one of them. The whole line had been a time with nothing above it.
@@ -49988,11 +50093,11 @@ function parsePickling(msg, ctx) {
         pendingParts.forEach(function(it) { it.rework = it.rework || re; });
         flush('pickled', t);
         arrived.forEach(function(it) { it.kind = 'arrived'; it.time = prodHhmm(arrivedAt && arrivedAt.min); if (arrivedAt && arrivedAt.issue) it.issues.push(arrivedAt.issue); items.push(it); });
-        mode = 'pickled';
+        mode = 'pickled'; waitFrom = arrivedAt || { min: null };
         above = 1;
       } else {
         if (re) pendingParts.forEach(function(it) { it.rework = true; });
-        headNote = null;
+        headNote = null; waitFrom = null;
         if (!above && !pushedAt) { headNote = { n: n, raw: raw, text: 'A pickling time with nothing listed above it', t: t, dest: blockDest || null }; notes.push(headNote); }
         flush('pickled', t);
       }
@@ -50873,7 +50978,88 @@ function parseProdPaste(text, ctx) {
   });
   prodPairPower(msgs);
   prodPairTimeAlone(msgs);
+  prodPairLineAlone(msgs);
+  prodPairResent(msgs);
   return msgs;
+}
+/* A line sent alone ("For barrel", a minute after "… / Pickling time 2:00pm", 30 Nov 2026): the line of the loads in the same
+   hand's pickling message just before it that have none, said amber. The line had been lost, and the loads saved with no line. */
+var PROD_LINE_ALONE_MIN = 15;
+function prodLineAlone(text) {
+  var ls = String(text || '').split('\n').map(function(l) { return l.trim(); }).filter(Boolean);
+  return ls.length === 1 ? prodDestOfLine(ls[0]) : null;
+}
+function prodGiveLine(m, dest, at) {
+  var n = 0;
+  (m.read.items || []).forEach(function(it) {
+    if (it.kind !== 'pickled' || it.dest) return;
+    it.dest = dest; n++;
+    it.issues.push({ tone: 'amber', code: 'linenext', text: 'No line in its message: ' + PROD_LINE_LABEL[dest] + ', sent alone after it' + (at != null ? ' at ' + relayClockLabel(at) : '') + '. Confirm it.' });
+  });
+  return n;
+}
+function prodPairLineAlone(msgs) {
+  msgs.forEach(function(m, mi) {
+    var dest = m.read.items.length ? null : prodLineAlone(m.text);
+    if (!dest) return;
+    for (var j = mi - 1; j >= 0; j--) {
+      var pm = msgs[j];
+      if (pm.sentOn !== m.sentOn || (pm.sentBy || '') !== (m.sentBy || '')) continue;
+      if (pm.kind !== 'pickling' || m.sentAt == null || pm.sentAt == null || m.sentAt - pm.sentAt > PROD_LINE_ALONE_MIN) return;
+      if (prodGiveLine(pm, dest, m.sentAt)) m.read.notes = [{ text: 'The line of the message above: ' + PROD_LINE_LABEL[dest] }];
+      return;
+    }
+  });
+}
+/* A pickled load written with no time or no client, under no incoming head, that the same hand sends again later that day with
+   both: both are kept, and the first copy is said amber (owner, 30 Nov 2026: warn, never leave out), for the owner to check. (Under an incoming head such a load has arrived and waits: parsePickling's flushOpen.) */
+// The part as written, its gauge kept (a part may be priced by gauge), the count, the unit and the day.
+function prodResentKey(it) { return [rateKey(String(it.part || '').replace(/[×✕]/g, 'X')), it.qty, it.unit || '', it.date || ''].join('|'); }
+/* `later`: { key, clientId, time, at, used } for each whole pickled load sent after, one-to-one: a later copy marks one earlier
+   copy, never two. The first copy's client, where it has one, and its time, where it has one, must be the later copy's. */
+function prodMarkResent(m, later) {
+  (m.read.items || []).forEach(function(it) {
+    // The first copy: a written count, and either no pickling time written at all (never a time written and not read) or a time
+    // and no client.
+    var noTime = !it.time && it.issues.some(function(x) { return x.code === 'notime'; });
+    if (it.kind !== 'pickled' || it.qty == null || !(noTime || (it.time && it.clientId == null))) return;
+    if (it.issues.some(function(x) { return x.code === 'resent'; })) return;
+    var k = prodResentKey(it);
+    var hit = later.filter(function(x) {
+      return !x.used && x.key === k && (it.clientId == null || x.clientId === it.clientId) && (!it.time || x.time === it.time);
+    })[0];
+    if (!hit) return;
+    hit.used = true;
+    it.issues.push({ tone: 'amber', code: 'resent', text: 'May be the load sent again' + (hit.at != null ? ' at ' + relayClockLabel(hit.at) : ' later') + ' with ' + (it.time ? 'its client' : 'its time') + ': both are kept. Check it is not the same load counted twice.' });
+  });
+}
+function prodLaterWhole(items, at) {
+  return items.filter(function(it) { return it.kind === 'pickled' && it.time && it.clientId != null; })
+    .map(function(it) { return { key: prodResentKey(it), clientId: it.clientId, time: it.time, at: at, used: false }; });
+}
+function prodPairResent(msgs) {
+  // Read from the last message back, so each later copy is taken by the copy nearest before it, and once.
+  var later = [];
+  for (var mi = msgs.length - 1; mi >= 0; mi--) {
+    var m = msgs[mi];
+    var mine = later.filter(function(x) { return x.sentOn === m.sentOn && x.sentBy === (m.sentBy || ''); });
+    if (mine.length) prodMarkResent(m, mine);
+    prodLaterWhole(m.read.items, m.sentAt).forEach(function(x) { x.sentOn = m.sentOn; x.sentBy = m.sentBy || ''; later.push(x); });
+  }
+  prodResentSaved(msgs);
+}
+/* A whole load whose copy with no time or no client was saved before, in an earlier reading: said amber on the whole one, which is
+   not left out (the saved copy may be another load). */
+function prodResentSaved(msgs) {
+  var stored = typeof prodData === 'function' && typeof S !== 'undefined' && S && S.production ? prodData().entries.filter(function(e) { return e.kind === 'pickled' && !e.voidedAt && (!e.time || e.clientId == null); }) : [];
+  if (!stored.length) return;
+  msgs.forEach(function(m) {
+    m.read.items.forEach(function(it) {
+      if (it.kind !== 'pickled' || !it.time || it.clientId == null) return;
+      var k = prodResentKey(it), e = stored.filter(function(x) { return prodResentKey(x) === k && (x.clientId == null || x.clientId === it.clientId); })[0];
+      if (e) it.issues.push({ tone: 'amber', code: 'resentsaved', text: 'A copy of this load with no ' + (e.time ? 'client' : 'time') + ' was saved before: check it is not the same load.' });
+    });
+  });
 }
 /* "Pickling time 9:15 am / For Vat A1" sent alone (27 Nov 2026) after "INCOMING MATERIAL TIME 8:50 AM / …" from the same hand that
    day: the loads that arrived and are pickled in no message here went in at that time, to that line, said amber for the owner to

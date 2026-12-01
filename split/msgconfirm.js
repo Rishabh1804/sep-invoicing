@@ -117,7 +117,10 @@ function mcReadRoll(rec, o) {
     Object.keys(d.people || {}).forEach(function(id) { var st = d.people[id].st; c[st] = (c[st] || 0) + 1; });
     var cov = 0, blocks = 0, bh = 0;
     (d.extra || []).forEach(function(x) { if (x.kind === 'block') { blocks++; bh += Number(x.hours) || 0; } else cov += Number(x.hours) || 0; });
-    var t = [attDayName(iso) + ' ' + stockShortDate(iso) + ': ' + c.P + ' present' + (c.H ? ', ' + c.H + ' half day' : '') + (c.A ? ', ' + c.A + ' absent' : '')];
+    // "OUT TIME / 5:00 PM / ALL OUT" (30 Nov 2026): no one named, everyone out at that time. It had said "0 present".
+    // Never where a name on the roll was not matched (a red line): that roll named someone, and "0 present" stands beside the question.
+    var allOut = !c.P && !c.H && !c.A && d.restOut != null && !o.red.length;
+    var t = [attDayName(iso) + ' ' + stockShortDate(iso) + ': ' + (allOut ? 'all out at ' + relayClockLabel(d.restOut) : c.P + ' present' + (c.H ? ', ' + c.H + ' half day' : '') + (c.A ? ', ' + c.A + ' absent' : ''))];
     if (cov) t.push('EXTRA ' + formatNum(cov, cov % 1 ? 1 : 0) + ' h on the 8:30 shift');
     if (blocks) t.push(todoPlural(blocks, 'block') + ', ' + formatNum(bh, bh % 1 ? 1 : 0) + ' h');
     o.what.push(t.join(' · '));
@@ -152,9 +155,30 @@ function mcTimeAlone(rec, m) {
   m.read.items = hit.read.items;
   m.read.notes = hit.read.notes;
 }
+/* The same hand's messages of that day, sent after this one: a line sent alone just after it (prodPairLineAlone), and a load it
+   lists with no client or no time that a later message lists whole (prodPairResent), said amber. Read here as a paste of both is. */
+function mcLaterSame(rec, m) {
+  if (!m || m.kind !== 'pickling') return;
+  // After this one: a later minute, or the same minute and further down the store (the export's order). A message set aside, a
+  // repeat or an older one kept to learn from says nothing about this one.
+  var store = msgStore(), mine = mcMin(rec), at = store.indexOf(rec);
+  var after = store.map(function(x, i) { return { x: x, i: i, min: mcMin(x) }; }).filter(function(o) {
+    var x = o.x;
+    if (x === rec || x.sentOn !== rec.sentOn || (x.sentBy || '') !== (rec.sentBy || '') || x.status === 'skipped' || x.status === 'dup' || x.status === 'learn') return false;
+    return mine == null || o.min == null ? o.i > at : o.min > mine || (o.min === mine && o.i > at);
+  }).sort(function(a, b) { return ((a.min || 0) - (b.min || 0)) || (a.i - b.i); });
+  var next = after[0], dest = next ? prodLineAlone(next.x.text) : null;
+  if (dest && (mine == null || next.min == null || next.min - mine <= PROD_LINE_ALONE_MIN)) prodGiveLine(m, dest, next.min);
+  var later = [];
+  after.forEach(function(o) {
+    if (mcKindOf(o.x) !== 'pickling') return;
+    parseProdPaste(mcWaText(o.x), prodCtx()).forEach(function(xm) { later = later.concat(prodLaterWhole(xm.read.items, o.min)); });
+  });
+  if (later.length) prodMarkResent(m, later);
+}
 function mcReadProd(rec, o) {
   var msgs = parseProdPaste(mcWaText(rec), prodCtx()), items = 0;
-  if (msgs.length === 1) mcTimeAlone(rec, msgs[0]);
+  if (msgs.length === 1) { mcTimeAlone(rec, msgs[0]); mcLaterSame(rec, msgs[0]); }
   o.review = 'prod';
   msgs.forEach(function(m) { items += m.read.items.length; });
   o.key = msgs.map(function(m) { return m.hash; }).join('|');
@@ -615,7 +639,7 @@ async function mcSave() {
       msgs.length += mine;
     });
     msgs = parseProdPaste(prod.map(function(r) { return mcWaText(r.rec); }).join('\n'), prodCtx());
-    spans.forEach(function(sp) { if (sp.to - sp.from === 1) mcTimeAlone(sp.r.rec, msgs[sp.from]); });
+    spans.forEach(function(sp) { if (sp.to - sp.from === 1) { mcTimeAlone(sp.r.rec, msgs[sp.from]); mcLaterSame(sp.r.rec, msgs[sp.from]); } });
     var rv = { msgs: msgs, choices: {} }, res = prodReviewResolve(rv);
     if (res.red) {
       // A question only the whole set raises: that message is left to its review, and the rest read again.

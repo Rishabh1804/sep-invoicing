@@ -4,7 +4,7 @@ domain: floor
 modules: [split/cost.js, split/stock.js]
 specs: []
 tests: [P289]
-updated: 2026-11-26 (a use message with no numbers: P289); 2026-11-11 (moved verbatim from CLAUDE.md)
+updated: 2026-11-30 (an item with no number after a numbered one: P289); 2026-11-26 (a use message with no numbers: P289); 2026-11-11 (moved verbatim from CLAUDE.md)
 ---
 
 ### Stock
@@ -22,6 +22,14 @@ levels could not have caught what the first real message carried — *nitric aci
 lines, wrapped lines, the shop's spellings (`SOLLT`, `ZINK`, `CYNEDE`, `BRIGHTNER` — `stockKey`), and
 three arithmetic shapes: `opening − used = left`, `add received + opening = total − used = left`, and
 `rate × days = used`. Tested on the 22 and 24 Sep messages: all 30 lines read, before any screen existed.
+**An item with no number** (30 Nov 2026): a line with no number that is a whole item by itself (a name, then a figure with its
+unit, "SODA LIQUID 25 KG"), under a numbered line that already has its figure, is the next item. It had been joined to the line
+above as a wrap, whose closing then read as the new item's figure, and the item was lost; three messages of the export had read
+their last line so. A line of the working ("USE 20 LTR", "AVAILABLE 40 LTR", "GRAND TOTAL …"), a time of day, a bath ("VA2 20 KG"), a name of
+under three letters or the item's own name ("ACID USE 20 LTR") stays the line above's, and only a line after the last numbered one
+is read so, so no number is used twice (`stockWholeItem`); it is said amber on the line (`unnumbered`). **Its limits**: an unnumbered item written with a word of the working
+("SODA LIQUID ADD 100 KG") still joins the line above; under a numbered line that says NIL with no figure it is joined; one naming
+an item numbered earlier becomes a second closing for it. None is in the record to 30 Nov; a number on the line is the sure way.
 **A use message with no numbers** (26 Nov 2026, `stockUseLines`): "CHEMICAL USE & ZINK USE / VAT A 2 ZINK USE 40 KG / 106 SOLLT
 USE VAT A 1 20KG CYNEDE 4 KG" has one item or more to a line. Where a message has no numbered line and says *use*, each item (a
 name and what follows it to the next name) is read as a numbered line would be ("ZINK USE VAT A2 40 KG"): a figure with no name of

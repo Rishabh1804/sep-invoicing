@@ -120,3 +120,35 @@ test('a chart drawn in rows lets go of whole rows in its card', async ({ page })
   expect(r.cut).toEqual([]);
   expect(r.over).toBeLessThanOrEqual(1);
 });
+
+test('a to-do’s figure that is a sentence takes the line under its label and wraps in the dialog at 360px', async ({ page }) => {
+  // "Loss with labour fixed": a range with what it rests on, some 90 characters where the row has 300px. Held on one line, it ran
+  // 195px past the dialog and left its label no width; the sweep meets it only on the days the book raises that task (the 1st of a
+  // month, on the fit book), so the row is drawn here on any day. A short figure keeps its label's line.
+  await at360(page);
+  await loadAppWithState(page, fitState());
+  await page.evaluate(() => (0, eval)(`TODO_RULE_FNS.insBelowVar = function() { return [{ key: 'insBelowVar:fit', rule: 'insBelowVar', tone: 'red',
+    title: 'A client is below its variable cost', sub: 'Last month', why: 'Money · margin', go: { kind: 'stats' }, goLabel: 'Open Stats', sig: 'fit',
+    facts: [['Realised', '₹11.20/kg'], ['Loss with labour fixed', 'at least ₹1,23,456.78 (at the six months\\' lowest, ₹12.34), up to ₹2,34,567.89']],
+    clears: 'Clears itself when a month realises above the variable cost.' }]; }; todoOpenApp('insBelowVar:fit')`));
+  const rows = page.locator('.inv-dialog [data-todo-facts] > .inv-row');
+  await expect(rows.first()).toBeVisible();
+  const r = await page.locator('.inv-dialog [data-todo-facts]').evaluate(panel => {
+    const pb = panel.getBoundingClientRect();
+    return Array.from(panel.querySelectorAll(':scope > .inv-row')).map(row => {
+      const label = row.firstElementChild as HTMLElement, end = row.lastElementChild as HTMLElement;
+      const range = document.createRange(); range.selectNodeContents(end);
+      const lines = Array.from(range.getClientRects()).filter(q => q.width > 1);
+      return { label: label.textContent, labelW: label.clientWidth, right: Math.max(...lines.map(q => q.right)), left: Math.min(...lines.map(q => q.left)),
+        edgeL: pb.left, edgeR: pb.right, lines: new Set(lines.map(q => Math.round(q.top))).size, under: end.getBoundingClientRect().top >= label.getBoundingClientRect().bottom - 1 };
+    });
+  });
+  const long = r.find(x => x.label === 'Loss with labour fixed')!, short = r.find(x => x.label === 'Realised')!;
+  expect(long.lines).toBeGreaterThan(1);
+  expect(long.under).toBe(true);
+  expect(long.right).toBeLessThanOrEqual(long.edgeR - 1);
+  expect(long.left).toBeGreaterThanOrEqual(long.edgeL + 1);
+  expect(long.labelW).toBeGreaterThan(100);
+  expect(short.lines).toBe(1);
+  expect(short.under).toBe(false);
+});

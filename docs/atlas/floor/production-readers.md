@@ -129,9 +129,15 @@ shapes read wrong now read as corrected (P289; every example below is made up):
   gauge's bracket ("52+10×64=(20×5)") is no part of the size. A written line over a night's work is kept when it is saved. **A pickling
   time sent alone** takes the same hand's loads that arrived that day and that no message pickles (`prodPairTimeAlone`), amber. Set
   against the corpus: four reads changed, each a correction (two loads a roll had lost, two time lines' client and line).
-- **1 Dec 2026.** A gauge's bracket written with "+" for its "×" after a size ("52+10×64(20+5)--140 NOS": two digits, then one) is
-  the gauge, said amber (`gaugeplus`); the part had kept "(20+5)" and had no gauge. A bracket that is a sum ("(100+50)") is left.
-  P291.
+- **1 Dec 2026.** A gauge's bracket written with "+" for its "×" ("52+10×64(20+5)--140 NOS": two digits, then one) straight after
+  a size of two figures is the gauge, said amber (`gaugeplus`); the part had kept "(20+5)" and had no gauge. Only there: after a
+  size of three figures or a thread, or on a line that writes its gauge elsewhere, nothing is rewritten; a bracket that adds up
+  to the count after it ("(50+5)--55 NOS") or a three-figure sum ("(120+50)") is a sum. Any other such bracket on a line with
+  no gauge, the commonest being a part named by its kind and gauge alone ("RING(20+5)"), is **left in the part and said**
+  (`gaugeleft`), never read. Both are said on Production's review and, since the row there draws the reading and not what was
+  written, on Messages' confirm row too (`confirm` on the issue; `mcReadProd`, msgconfirm.js: the day's folded group opens, the
+  row carries the warning and *Open its review*). The export to 30 Nov holds no such bracket on a load line; the floor sent one
+  on 1 Dec. P291.
 - **The loads a first reading missed** (the owner, 28 Nov 2026: *"Yes, update the reader too"*; Production → More → *Loads the reader
   missed*, `prodMissedFind`, `prodMissedAdd`). Every saved paste is read again by the reader as it is now; where it reads more loads
   than were saved from it, those with no saved entry of the same kind, part and figure (then of the same kind and figure, so an entry

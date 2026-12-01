@@ -314,7 +314,12 @@ function relayWaYear(text, today) {
     if (mo > 12 && d <= 12) { var x = d; d = mo; mo = x; }
     var y = +today.slice(0, 4), iso = isoFromDmy(d, mo, y);
     if (!iso) return line;
-    if (iso > isoAddDays(today, 1)) y--;
+    // A day still ahead is last year's, unless the message's own head dates it to this year ("[dd/mm, …] Name: dd/mm/yy/ IN TIME"
+    // on a device a day or two behind): a guessed year never beats one the message writes for that same day.
+    if (iso > isoAddDays(today, 1)) {
+      var wr = line.slice(m[0].length).match(/^[^:\n]{1,40}:\s*(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})(?!\d)/);
+      if (!(wr && +wr[1] === d && +wr[2] === mo && (wr[3].length === 2 ? 2000 + +wr[3] : +wr[3]) === y)) y--;
+    }
     return m[1] + String(d).padStart(2, '0') + '/' + String(mo).padStart(2, '0') + '/' + y + ', ' + m[4].trim() + ' - ' + line.slice(m[0].length);
   }).join('\n');
 }
@@ -550,7 +555,7 @@ function parseRelayRoll(text, roster, sentOn, opts) {
           day(iso2).holiday = dd[4].trim();
           ln.role = 'note'; ln.read = 'Holiday on ' + iso2 + ': ' + dd[4].trim();
         } else {
-          st.iso = iso2; day(iso2);
+          st.iso = iso2; day(iso2); st.nextDay = null;
           st.slot = { start: null, end: null, label: dd[4].trim() }; st.sec = null;
           ln.role = 'head'; ln.read = 'Now ' + iso2 + (dd[4] ? ' (' + dd[4].trim() + ')' : '');
         }
@@ -640,7 +645,7 @@ function parseRelayRoll(text, roster, sentOn, opts) {
     // The time may run on ("Out time5:00 pm"): relayKind's test of the same word (the QA chain, 2 Oct 2026).
     if (/^out\s*-*\s*time(?![a-z])/i.test(bare) && !/\d{1,2}\/\d{1,2}/.test(bare)) {
       var ot2 = relayTimes(bare);
-      st.mode = 'out';
+      st.mode = 'out'; st.nextDay = null;
       st.slot = { start: null, end: ot2.length ? relayOutMin(ot2[0]) : null, label: bare };
       newSection([], null); st.sec.slotOnly = true;
       ln.role = 'head'; ln.read = 'Out-times from here';
@@ -678,17 +683,26 @@ function parseRelayRoll(text, roster, sentOn, opts) {
     }
     // "GENERAL RING 260 NOS" (as a roll of 23 Nov 2026 wrote a client's work) is work, not the general shift's heading: a line with a
     // count or a weight heads nothing, wherever it stands. It had closed the night above it as an 8:30-to-5 slot.
-    // "NEXT DAY A SHIFT & GENERAL SHIFT" (1 Dec 2026): a line about another day is a note of this roll, never one of its
-    // slot headings. It had read as the 8:30 shift's heading, and names written under it would have stood that shift.
-    if (!numbered && !hit && /^[\s\-_=*.]*(?:next\s*day|tomorrow|kal\s)/i.test(bare)) {
+    // "NEXT DAY GENERAL SHIFT ONLY" (a roll's last line, 1 Dec 2026): a line about another day is a note of this roll, never one
+    // of its slot headings. It had read as the 8:30 shift's heading. Names written under it, up to the roll's next heading, are
+    // the next day's: none is booked for this day, said once (under an absent list they had read absent, though in that morning).
+    // A heading that writes a clock with its night or hold ("NEXT DAY 6:00 AM NIGHT HOLD") is this roll's own and is read as one.
+    if (st.nextDay && (numbered || hit)) {
+      ln.role = 'note'; ln.read = 'Under the next day’s line: not booked for this day';
+      if (!st.nextDaySaid) { st.nextDaySaid = true; out.issues.push({ tone: 'amber', n: ln.n, text: 'The names under "' + st.nextDay + '" are read as the next day’s: none of them is booked for this day. If they are this day’s, move that line.' }); }
+      return;
+    }
+    if (!numbered && !hit && /^[\s\-_=*.]*(?:next\s*day|tomorrow|kal\s)/i.test(bare) && !(/night|hold/i.test(bare) && relayTimes(bare).length)) {
       ln.role = 'note'; ln.read = 'A note about the next day';
       day(st.iso).notes.push(bare);
+      st.nextDay = bare; st.nextDaySaid = false;
       return;
     }
     var isHeaderish = !numbered && !hit && !/\d\s*(?:nos|no|pcs|pc|kgs?)\b/i.test(bare) && relaySlotOrArea(bare);
 
     if (!hit && !numbered && isHeaderish) {
       var kindH = isHeaderish;
+      st.nextDay = null;
       // A line's night on the schedule (shifts.js): a night heading that writes no time is the schedule's night, and one that
       // writes one keeps the schedule's other end, where 8 PM to 6 AM was the night hold's.
       // A heading that writes an evening start running past midnight ("6 PM TO 6 AM VAT A 1") is the night too.

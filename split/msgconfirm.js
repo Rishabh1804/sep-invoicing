@@ -180,6 +180,9 @@ function mcReadProd(rec, o) {
     saving++;
     if (r.tone === 'red') r.issues.forEach(function(x) { if (x.tone === 'red') o.red.push(x.text); });
     else if (r.tone === 'amber') o.amber++;
+    // An amber where the reader changed what was written (a gauge written with "+", 1 Dec 2026) is said on the row: the line drawn
+    // here is the reading, so a wrong one could be ticked looking like a gauge written right. Other ambers stay with the review.
+    r.issues.forEach(function(x) { if (x.tone === 'amber' && x.confirm) (o.ambers || (o.ambers = [])).push(x.text); });
     var cn = r.clientId != null ? prodClientName(r.clientId) : it.client || '';
     if (cn && sum.clients.indexOf(cn) < 0) sum.clients.push(cn);
     [[it.qty, it.unit], [it.qty2, it.unit2]].forEach(function(q) { if (q[0] != null && (q[1] === 'NOS' || q[1] === 'KG')) sum[q[1]] += Number(q[0]) || 0; });
@@ -291,6 +294,9 @@ function mcOpen(o) {
   _mc = { ids: recs.map(function(r) { return r.id; }), tick: {}, open: {}, hand: {}, done: null, scrim: null, from: o || {} };
   mcReadAll();
   _mc.list.forEach(function(r) { if (r.def) _mc.tick[r.id] = true; });
+  // A day's production is one folded row with one tick for all of it: a message whose reading is said on its row (r.ambers) opens
+  // its day, so the reading is on screen before that tick.
+  _mc.list.forEach(function(r) { if ((r.ambers || []).length && !r.dup) _mc.open['g:' + (r.day || 'none') + ':' + r.kind] = true; });
   var scrim = dialogOpen(mcDialogHtml(), { dismiss: true });
   _mc.scrim = scrim;
   scrim.addEventListener('keydown', mcKeys);
@@ -448,10 +454,13 @@ function mcRowHtml(r, withDay) {
     (more ? 'Show less' : 'Show all ' + lines.length) + '</button>';
   r.red.slice(0, 3).forEach(function(t) { h += '<div class="inv-callout inv-callout-danger inv-mt-8" data-mc-red>' + escHtml(t) + '</div>'; });
   if (r.red.length > 3) h += '<div class="inv-note">' + todoPlural(r.red.length - 3, 'more question') + ' in its review.</div>';
+  var ambers = r.ambers || [];
+  ambers.slice(0, 3).forEach(function(t) { h += '<div class="inv-callout inv-callout-warning inv-mt-8" data-mc-amber>' + escHtml(t) + '</div>'; });
+  if (ambers.length > 3) h += '<div class="inv-note">' + todoPlural(ambers.length - 3, 'more reading') + ' to check in its review.</div>';
   if (r.blocked) h += '<div class="inv-note inv-mt-4" data-mc-blocked>' + escHtml(r.blocked) + '</div>';
   var acts = [];
   if (mcIsProd(r.kind) && r.tickable && !r.red.length) acts.push('<button class="inv-btn inv-btn-link inv-btn-sm" data-action="invMsgMcLike" data-id="' + escHtml(r.id) + '" data-mc-k="l:' + escHtml(r.id) + '">Tick every production message like this one</button>');
-  if (r.review && (r.blocked || r.red.length)) acts.push('<button class="inv-btn inv-btn-secondary inv-btn-sm" data-action="invMsgMcReview" data-id="' + escHtml(r.id) + '">' + (r.review === 'checkin' ? 'Read the check-ins' : 'Open its review') + '</button>');
+  if (r.review && (r.blocked || r.red.length || ambers.length)) acts.push('<button class="inv-btn inv-btn-secondary inv-btn-sm" data-action="invMsgMcReview" data-id="' + escHtml(r.id) + '">' + (r.review === 'checkin' ? 'Read the check-ins' : 'Open its review') + '</button>');
   if ((r.kind === 'other' || r.blocked || r.red.length) && typeof mvOpen === 'function') acts.push('<button class="inv-btn inv-btn-ghost inv-btn-sm" data-action="invMsgMcView" data-id="' + escHtml(r.id) + '">Open in Messages</button>');
   if (r.kind === 'other') acts.push('<button class="inv-btn inv-btn-ghost inv-btn-sm" data-action="invMsgMcNotReport" data-id="' + escHtml(r.id) + '">Not a report</button>');
   if (acts.length) h += '<div class="inv-mc-acts inv-mt-4">' + acts.join('') + '</div>';

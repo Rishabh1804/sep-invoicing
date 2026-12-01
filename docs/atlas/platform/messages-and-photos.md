@@ -37,8 +37,11 @@ the last message of each kind the book holds). P253–P256.
   as a message with nothing in it, and the cut saved still open. P289.
 - **Messages copied on the phone** (the owner's paste, 1 Dec 2026; `relayWaYear`, relay.js): several messages copied in WhatsApp
   come as "[dd/mm, h:mm am] Name: text", with no year. Each such line is given the export's shape before a paste is split
-  (`relaySplit`, `prodSplit`, the stock reader), day first; the year is this one, or the last where that day has not come yet. A
-  paste of nine had read as one pickling message, the rolls' names as parts. P291.
+  (`relaySplit`, `prodSplit`, the stock reader), day first; the year is this one, or the last where that day has not come yet,
+  and a year the message's own head writes for that day is never overridden by the guess. A paste of nine had read as one
+  pickling message, the rolls' names as parts. P291. **Not yet seen from a phone**: what it writes when copying a message of an
+  earlier year. If it adds the year ("[dd/mm/yy, h:mm am]"), that shape is read by the older bracket rule, month first, the
+  other way round from this one; the first such paste settles it.
 - **The work written into a roll** (28 Nov 2026; `mcRollWork`) is read as Production reads a pasted roll, said on the roll's row
   (*Work: N loads, saved with the roll*) and saved with it; a load with a question leaves the work to its review, the roll saved, said
   once on the done screen (`data-mc-work-left`). It had never been saved from here. **A pickling time sent alone** ("Pickling time

@@ -161,9 +161,13 @@ test.describe('P293: the barrel’s out and in, then each vat under its heading'
     const both = `function(t) { return parseProdPaste(t, prodCtx())[0].read.items.map(function(i) { return [i.part, i.qty, i.unit, i.qty2, i.unit2,
       i.issues.filter(function(x) { return x.tone !== 'info'; }).map(function(x) { return x.code; }).join(',')]; }); }`;
     const two = async (line: string) => await ev(page, `(${both})(${JSON.stringify(head + line)})`);
-    expect(await two('KESTREL T PIN-45.240 PICKLING TIME 9:50 AM 300 NOS')).toEqual([['T PIN', 300, 'NOS', 45.24, 'KG', '']]);
-    expect(await two('KESTREL T PIN--300 PICKLING TIME 9:50 AM 45.240 KG')).toEqual([['T PIN', 45.24, 'KG', 300, 'NOS', '']]);
-    expect(await two('NOVA CLAMPS\n52×64(20×5)=90 PICKLING TIME 9:50 AM 400 NOS')).toEqual([['52X64(20X5)', 400, 'NOS', 90, 'NOS', 'twocounts']]);
+    // Its unit is the reader's guess, and is said.
+    expect(await two('KESTREL T PIN-45.260 PICKLING TIME 9:50 AM 300 NOS')).toEqual([['T PIN', 300, 'NOS', 45.26, 'KG', 'unit']]);
+    expect(await two('KESTREL T PIN--300 PICKLING TIME 9:50 AM 45.260 KG')).toEqual([['T PIN', 45.26, 'KG', 300, 'NOS', 'unit']]);
+    expect(await two('NOVA CLAMPS\n52×64(20×5)=90 PICKLING TIME 9:50 AM 400 NOS')).toEqual([['52X64(20X5)', 400, 'NOS', 90, 'NOS', 'unit,twocounts']]);
+    expect(await two('NOVA CLAMPS\n290×115-4.5 PICKLING TIME 9:50 AM 400 NOS')).toEqual([['290X115', 400, 'NOS', 4.5, 'KG', 'unit']]);
+    // A size left after the figure that stands after the clock is said, as in the known form.
+    expect((await two('NOVA CLAMPS\n290×115-4 PICKLING TIME 9:50 AM 400 NOS 52×64') as any[])[0][5]).toBe('unread');
     expect(await two('NOVA CLAMPS\n290×115-4 PICKLING TIME 9:50 AM 400 NOS 26 KG')).toEqual([['290X115-4', 400, 'NOS', 26, 'KG', '']]);
     // The barrel's reader takes the words after a client's count as the part: read, so never said as not read.
     m = await rd(['BERRAL OUT TIME 8:15 AM KESTREL 26 KG LATCH M19X55']);

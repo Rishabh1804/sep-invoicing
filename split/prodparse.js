@@ -570,15 +570,16 @@ function parsePickling(msg, ctx) {
         if (tIt && tIt.qty != null && !tIt.part) {
           // The figure is the one after the clock, with its unit as written there. What was read before the time as a count with
           // no unit is the size's own thickness where it is one digit after a dash ("290×115-4 PICKLING TIME 9:50 AM 400 NOS");
-          // any other such figure is kept beside the load as its second ("T PIN-45.240 … 300 NOS" is 300 pieces and 45.24 kg;
+          // any other such figure is kept beside the load as its second ("T PIN-45.260 … 300 NOS" is 300 pieces and 45.26 kg, its unit said as guessed;
           // two in one unit are said), never read into the part's name.
           if (headIt.unitGuess) {
             var hT = tHead.replace(/[\s:*-]+$/, '');
             if (/\d\s*[xX×]\s*\d{2,3}\s*-\s*\d$/.test(hT)) { var hWhole = prodReadItem(hT + ' 1 NOS', ctx.clients); headIt.part = hWhole.part; headIt.gauge = hWhole.gauge; }
-            else { headIt.qty2 = headIt.qty; headIt.unit2 = headIt.unit; }
+            else { headIt.qty2 = headIt.qty; headIt.unit2 = headIt.unit; headIt.unit2Guess = true; }
           }
           // A weight written beside the count after the clock is the load's too ("… 400 NOS 26 KG").
           if (headIt.qty2 == null && tIt.qty2 != null) { headIt.qty2 = tIt.qty2; headIt.unit2 = tIt.unit2; }
+          if (tIt.unread) headIt.unread = tIt.unread;
           headIt.qty = tIt.qty; headIt.unit = tIt.unit; headIt.qtySrc = tIt.qtySrc; headIt.unitGuess = tIt.unitGuess; tIt = null;
         }
         var hRec = prodItemRecord(headIt, headIt.clientId != null ? null : openFor(headIt), raw, n, date, noDate);
@@ -756,6 +757,7 @@ function prodItemRecord(it, group, raw, n, date, noDate) {
   if (it.gaugeSlip && it.gauge === it.gaugeSlipTo) rec.issues.push({ tone: 'amber', code: 'gaugeplus', text: 'The gauge is written ' + it.gaugeSlip + ': read as ' + it.gauge.replace('X', '×') + '.' });
   if (it.gaugeLeft && !it.gauge) rec.issues.push({ tone: 'amber', code: 'gaugeleft', text: '"' + it.gaugeLeft + '" is not read as a gauge. If it is the part’s gauge, correct the part to ' + it.gaugeLeftAs + '.' });
   if (it.qty != null && (!it.unit || it.unitGuess)) rec.issues.push({ tone: 'amber', code: 'unit', text: 'No unit written: ' + it.qty + ' read as ' + (it.unit === 'KG' ? 'kg' : 'pieces') + '.' });
+  if (it.qty2 != null && it.unit2Guess) rec.issues.push({ tone: 'amber', code: 'unit', text: 'No unit written: ' + it.qty2 + ' read as ' + (it.unit2 === 'KG' ? 'kg' : 'pieces') + '.' });
   if (it.unread) rec.issues.push({ tone: 'amber', code: 'unread', text: 'Written after the count and not read: "' + it.unread + '". If it is a load, add it by hand.' });
   // "KILO RING 915 NOS 2640 NOS" (2 Dec 2026): a second figure in the same unit is no weight beside a count. Only the first is
   // counted, so it is said; it had been kept beside the first and counted nowhere, with nothing said.

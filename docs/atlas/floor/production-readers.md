@@ -216,7 +216,9 @@ shapes read wrong now read as corrected (P289; every example below is made up):
   (`PROD_BARE_LOAD_RE`: a size, then its gauge or "=" or a dash, then the figure, after a load itself written by its size), in
   pickling, a roll's work and the opening day; a bare figure after one size's gauge is the count (`prodReadItem`). **What is
   still not read is said**: a size after a load's count (`unread`, amber), a figure after the opening day's last count and a
-  load on a pickling time's own line under an incoming block (notes). Two loads with no unit on one line are asked, as before.
+  load on a pickling time's own line under an incoming block (notes). Two loads with no unit on one line are asked, as before. A load
+  before the time on its line takes the figure after the clock; one digit after a size's dash is its thickness, any other
+  bare figure its second, the unit guessed and said.
   Messages says `unit` and `unread` on the row. The corpus (above) reads as on P292's build but for one message of Dec 2025,
   whose two dropped loads are now said.
 - **The loads a first reading missed** (the owner, 28 Nov 2026: *"Yes, update the reader too"*; Production → More → *Loads the reader

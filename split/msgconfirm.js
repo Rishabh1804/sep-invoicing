@@ -17,7 +17,7 @@ var MC_PROD = { pickling: true, production: true, runs: true, power: true };
 /* The ambers said on a message's row here, by their code: those about a gauge the reader rewrote or would not read (prodparse.js).
    The row draws the reading, not what was written, so a wrong one could be ticked looking like a gauge written right. Every
    other amber stays with the message's review: one production message in five carries one, most of them a line not written. */
-var MC_SAY = { gaugeplus: true, gaugeleft: true };
+var MC_SAY = { gaugeplus: true, gaugeleft: true, twocounts: true };
 var MC_TICK_AT = 0.9;   // the sorter's confidence a roll, stock or cash message must reach to come ticked
 // A day-and-kind group's noun: "Tick the 6 pickling loads of 28 Oct".
 var MC_NOUN = {

@@ -1,0 +1,128 @@
+import { test, expect } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { emptyState, loadAppWithState, noSeedIM, todayIso, type SepState } from './fixtures';
+
+// P292: the supervisor's message of 2 Dec 2026, the vats' pickling and the barrel's out and in written in one message. Read whole
+// as the barrel's list, every pickled load had been a batch plated on the barrel. With it: an out written alone closes the loads
+// listed under the in above it; a second client named mid-line; two figures in one unit on one load.
+// Made-up names, clients, parts and figures: the repo is public.
+
+const ev = (page: Page, js: string) => page.evaluate(src => (0, eval)(src), js);
+
+function when(offset: number): { dmy: string; iso: string } {
+  const d = new Date(todayIso() + 'T00:00:00');
+  d.setDate(d.getDate() + offset);
+  const dd = String(d.getDate()).padStart(2, '0'), mm = String(d.getMonth() + 1).padStart(2, '0'), yy = String(d.getFullYear()).slice(2);
+  return { dmy: `${dd}/${mm}/${yy}`, iso: `${d.getFullYear()}-${mm}-${dd}` };
+}
+const D = when(-2);
+
+const CLIENTS = [
+  { id: 11, name: 'NOVA CLAMPS PVT. LTD.', billingMode: 'piece', gstType: 'intra', gstin: '', address: '' },
+  { id: 12, name: 'LYRA TOOLS', billingMode: 'kg', gstType: 'intra', gstin: '', address: '' },
+  { id: 13, name: 'KESTREL INDUSTRIES', billingMode: 'kg', gstType: 'intra', gstin: '', address: '' },
+  { id: 14, name: 'ORBIT FORGE CORPORATION', billingMode: 'kg', gstType: 'intra', gstin: '', address: '' },
+];
+const STAFF = [
+  { id: 1, name: 'Alfa Oraon', comp: 'monthly', dayRate: 520, area: 'vat-a1', onFloor: true, active: true },
+  { id: 2, name: 'Bravo Munda', comp: 'hourly', hourRate: 50, area: 'vat-a2', onFloor: true, active: true },
+];
+// Two sizes the book has only ever had from one client: a load of either with no client written is read as that client's.
+const IM = [...noSeedIM(), { id: 'IM-P292', challanNo: 'ZZ-1', challanDate: D.iso, clientId: 11, clientName: 'NOVA CLAMPS PVT. LTD.', vehicleNo: '',
+  items: [{ partNumber: '52X64', desc: 'RING', qty: 100, unit: 'NOS' }, { partNumber: '48X57', desc: 'RING', qty: 100, unit: 'NOS' }], receivedDate: D.iso, notes: '', createdAt: 1 }];
+
+async function load(page: Page) {
+  await loadAppWithState(page, { ...emptyState(), clients: CLIENTS, staff: STAFF, attendance: {}, incomingMaterial: IM } as unknown as SepState);
+}
+
+const VATS = [
+  'VAT A 2 PICKLING TIME 7:20 AM  ORBIT FORGE QX1-213 NOS',
+  'ZEPHYR WORKS',
+  'SHIM 35 KG',
+  'LYRA QX7-45 NOS',
+  'PICKLING TIME 10:10 AM ORBIT QX21-QX22=317 NOS',
+  '------------------------------------',
+  'VAT A 1 PICKLING TIME 7:20 AM 52×64(20×5)=180 NOS',
+  '48×57(20×5)=265 NOS 44×61(25×5)=150 NOS PICKLING TIME 10:10AM NOVA RING 170×5=95 NOS',
+];
+const BARREL = [
+  '-----BERRAL-----',
+  'OUT TIME 77 CD 33 KG+21 CD + 4 PIN=41 KG KESTREL 8:15 AM',
+  '---IN TIME 8:25 AM----',
+  'NOVA LATCH 140 NOS 28 KG +COLLAR 90×40×2=350 NOS',
+  '--OUT TIME 9:35 AM--',
+  '-----IN TIME 9:45 AM--',
+  'KESTREL 26 KG T PIN LYRA WEDGE 61 KG ORBIT FORGE QX9-420 NOS',
+];
+const head = `${D.dmy}, 12:05 pm - Supervisor: `;
+const READ = `function(t) { return parseProdPaste(t, prodCtx()).map(function(m) { return { kind: m.kind, notes: (m.read.notes || []).map(function(x) { return x.n + ': ' + x.text; }),
+  items: m.read.items.map(function(i) { return [i.kind, i.time || null, i.to || null, i.kind === 'pickled' ? i.dest || null : i.line || null, i.clientId, i.part, i.gauge || '', i.qty, i.unit, i.n,
+    i.issues.filter(function(x) { return x.tone !== 'info'; }).map(function(x) { return x.code; }).join(',')]; }) }; }); }`;
+
+test.describe('P292: the vats’ pickling and the barrel’s out and in, in one message', () => {
+  test('each part is read by its own reader: the vats’ loads pickled at their times on their lines, the barrel’s batches by its out and in', async ({ page }) => {
+    await load(page);
+    const got = await ev(page, `(${READ})(${JSON.stringify(head + VATS.concat(BARREL).join('\n'))})`) as any;
+    expect(got.length).toBe(1);
+    expect(got[0].items).toEqual([
+      // VAT A2: the line and the time on the first load's line head the loads under them, to the next time.
+      ['pickled', '07:20', null, 'vat-a2', 14, 'QX1', '', 213, 'NOS', 1, ''],
+      ['pickled', '07:20', null, 'vat-a2', null, 'SHIM', '', 35, 'KG', 3, 'client'],
+      ['pickled', '07:20', null, 'vat-a2', 12, 'QX7', '', 45, 'NOS', 4, ''],
+      ['pickled', '10:10', null, 'vat-a2', 14, 'QX21-QX22', '', 317, 'NOS', 5, ''],
+      // VAT A1, under a rule: no client is written, and none is carried from the line above. Two sizes are the one client's by
+      // the book; the third, beside them on its line, is read as that client's and said.
+      ['pickled', '07:20', null, 'vat-a1', 11, '52X64(20X5)', '20X5', 180, 'NOS', 7, 'readas'],
+      ['pickled', '07:20', null, 'vat-a1', 11, '48X57(20X5)', '20X5', 265, 'NOS', 8, 'readas'],
+      ['pickled', '07:20', null, 'vat-a1', 11, '44X61(25X5)', '25X5', 150, 'NOS', 8, 'beside'],
+      ['pickled', '10:10', null, 'vat-a1', 11, 'RING 170X5', '', 95, 'NOS', 8, ''],
+      // The barrel: the first out's batches on its own line, their client after the last figure, the clock at the line's end.
+      ['plated', null, '08:15', 'barrel', 13, '77 CD', '', 33, 'KG', 10, ''],
+      ['plated', null, '08:15', 'barrel', 13, '21 CD + 4 PIN', '', 41, 'KG', 10, ''],
+      // The loads listed under an in came out at the out written alone after them: a run from the in to the out.
+      ['plated', '08:25', '09:35', 'barrel', 11, 'LATCH', '', 140, 'NOS', 12, ''],
+      ['plated', '08:25', '09:35', 'barrel', 11, 'COLLAR 90X40X2', '', 350, 'NOS', 12, ''],
+    ]);
+    // What went in last has no out yet: listed, counted when it is unloaded. The barrel's heading and the rule are no load.
+    expect(got[0].notes).toEqual(['14: Loaded at 9:45 AM. Counted when it is unloaded', '15: Loaded at 9:45 AM: counted when it is unloaded']);
+    // The barrel's part alone reads as it did before, and a message with no pickling time above the barrel's heading is the barrel's.
+    const alone = await ev(page, `(${READ})(${JSON.stringify(head + BARREL.join('\n'))})`) as any;
+    expect(alone[0].items.map((i: any[]) => [i[4], i[5], i[7]])).toEqual([[13, '77 CD', 33], [13, '21 CD + 4 PIN', 41], [11, 'LATCH', 140], [11, 'COLLAR 90X40X2', 350]]);
+  });
+
+  test('an out written alone closes what the in above it lists; a second client mid-line heads a batch of its own; an out with a batch under it reads as before', async ({ page }) => {
+    await load(page);
+    // The last in, closed: after a client's count with no part, the words up to the next client's name are that count's part.
+    const closed = await ev(page, `(${READ})(${JSON.stringify(head + BARREL.concat(['--OUT TIME 10:55 AM--']).join('\n'))})`) as any;
+    expect(closed[0].items.slice(4)).toEqual([
+      ['plated', '09:45', '10:55', 'barrel', 13, 'T PIN', '', 26, 'KG', 7, ''],
+      ['plated', '09:45', '10:55', 'barrel', 12, 'WEDGE', '', 61, 'KG', 7, ''],
+      ['plated', '09:45', '10:55', 'barrel', 14, 'QX9', '', 420, 'NOS', 7, ''],
+    ]);
+    expect(closed[0].notes).toEqual([]);
+    // A list that writes its times over its batches: the batch under an out is that out's, and what the in lists stays listed.
+    const over = await ev(page, `(${READ})(${JSON.stringify(head + ['BERRAL OUT TIME 8:15 AM KESTREL 310 NOS', 'IN TIME 8:25 AM', 'NOVA LATCH 40 KG', 'OUT TIME 9:35 AM', 'LYRA 77 CD 25 KG'].join('\n'))})`) as any;
+    expect(over[0].items.map((i: any[]) => [i[1], i[2], i[4], i[5], i[7]])).toEqual([[null, '08:15', 13, '', 310], [null, '09:35', 12, '77 CD', 25]]);
+    expect(over[0].notes).toEqual(['2: Loaded at 8:25 AM. Counted when it is unloaded', '3: Loaded at 8:25 AM: counted when it is unloaded']);
+    // The dated batch list, which is not the barrel's out and in: what it lists as loaded stays listed, whatever is under it.
+    const dated = await ev(page, `(${READ})(${JSON.stringify(head + [`${D.dmy}/ BERRAL PRODUCTION`, 'KESTREL 77 CD 33 KG 8:15 AM UNLOAD', '----------------', 'LOADING TIME 8:25 AM', 'NOVA LATCH 40 KG', '9:35 AM UNLOAD'].join('\n'))})`) as any;
+    expect(dated[0].items.map((i: any[]) => [i[2], i[4], i[5], i[7]])).toEqual([['08:15', 13, '77 CD', 33]]);
+  });
+
+  test('two figures in one unit on one load are said, on Production’s review and on a roll’s row in Messages, and the roll then waits for its tick', async ({ page }) => {
+    await load(page);
+    const roll = `${D.dmy}, 9:05 am - Supervisor: ${D.dmy}/ OUT TIME\n------5:00 PM------\n1) ALFA\n2) BRAVO\n-----WORK----\n---VAT A1---\nNOVA CLAMPS RING 915 NOS 2640 NOS`;
+    const say = 'Two figures in the same unit on one load (915 and 2640 NOS): only the first is counted. If the second is a load of its own, add it.';
+    const work = await ev(page, `(${READ})(${JSON.stringify(roll)})`) as any;
+    expect(work[0].items.map((i: any[]) => [i[5], i[7], i[10]])).toEqual([['RING', 915, 'twocounts,linehint']]);
+    // A count and its weight are one load's two figures, and nothing is said.
+    const pair = await ev(page, `(${READ})(${JSON.stringify(roll.replace('2640 NOS', '31 KG'))})`) as any;
+    expect(pair[0].items.map((i: any[]) => [i[5], i[7], i[10]])).toEqual([['RING', 915, 'linehint']]);
+    const defs = await ev(page, `(function(){ mcConf = function() { return 0.95; };
+      msgIngest(relaySplit(${JSON.stringify(roll)}), 'paste');
+      var rec = msgStore().filter(function(m) { return /OUT TIME/.test(m.text); })[0], a = mcRead(rec);
+      var b = mcRead({ id: 'x', text: rec.text.replace('2640 NOS', '31 KG'), sentOn: rec.sentOn, sentAt: rec.sentAt, sentBy: rec.sentBy, kind: rec.kind });
+      return [[a.work, a.ambers, a.def], [b.work, b.ambers, b.def]]; })()`);
+    expect(defs).toEqual([[1, [say], false], [1, [], true]]);
+  });
+});

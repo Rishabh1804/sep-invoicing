@@ -339,6 +339,8 @@ function parsePickling(msg, ctx) {
   // =150 NOS"; "NOVA PICKLING TIME 11:40 AM / 48×57…"): each takes it as its own time, until another time, an incoming block or a
   // line heading. Under a time that closed loads above it, the loads under it wait for the next time, as before.
   var headT = null, headNote = null, waitFrom = null, lastHeadLine = null;
+  // Whether a load has been read under the open client: a client written alone, with no load since, is written for what follows.
+  var groupUsed = false;
   // A line that is only a figure and its unit ("1000 NOS"): the quantity of the load written above it, never a part.
   var bareQty = function(l) { var r = prodReadItem(l || '', null); return !r.part && r.qty != null; };
   // Sent after midnight with no date written, a load pickled in the evening is the evening before ("RING--240 nos /
@@ -494,12 +496,17 @@ function parsePickling(msg, ctx) {
       // carried to this line's loads: its own load had taken it with nothing said, and the loads under it as carried.
       var freshLine = !!tLine && !above && !!lastHeadLine && tLine !== lastHeadLine;
       if (tLine && !above) lastHeadLine = tLine;
-      if (freshLine) { group = null; lastGroup = null; }
-      // A load on the time's own line with no client written is not the open client's where its part has only ever come from
-      // another (the rule a load line has had since 25 Nov 2026): it is left for prodOwnerFill to read as the part's own client.
+      // A client written on a line of its own straight above this time is written for its loads, and is kept.
+      if (freshLine) { if (groupUsed) group = null; lastGroup = null; }
+      // A load on the time's own line with no client written: the client written with this time (before its words, or between
+      // them and the clock) or alone on the line above is its client, whatever the book says of the part. Only a client left
+      // open by a load above is not taken where the part has only ever come from another: that load is left for prodOwnerFill
+      // to read as the part's own client, said amber ("PICKLING TIME … / ORBIT QX1-213 NOS / PICKLING TIME 7:40 AM 52×64=180 NOS").
       var openFor = function(r) {
-        var g = headGroup || group || null, own = g && g.clientId != null && r.clientId == null && r.part && ctx.partOwners ? ctx.partOwners[rateKey(prodPartBase(r.part))] : null;
-        return own != null && String(own) !== String(g.clientId) ? null : g;
+        if (headGroup) return headGroup;
+        if (!group || !groupUsed) return group || null;
+        var own = group.clientId != null && r.clientId == null && r.part && ctx.partOwners ? ctx.partOwners[rateKey(prodPartBase(r.part))] : null;
+        return own != null && String(own) !== String(group.clientId) ? null : group;
       };
       if (headIt) {
         if (tIt && tIt.qty != null && !tIt.part) { headIt.qty = tIt.qty; headIt.unit = tIt.unit; headIt.qtySrc = tIt.qtySrc; tIt = null; }
@@ -510,7 +517,7 @@ function parsePickling(msg, ctx) {
       if (tIt && tIt.qty != null) {
         if (midFamily && /^\d/.test(tIt.part)) tIt.part = midFamily + ' ' + tIt.part;
         if (tIt.clientId != null) group = mkGroup(tIt);
-        pendingParts.push(prodItemRecord(tIt, tIt.clientId != null ? null : openFor(tIt), raw, n, date, noDate)); pushedAt = true;
+        pendingParts.push(prodItemRecord(tIt, tIt.clientId != null ? null : openFor(tIt), raw, n, date, noDate)); pushedAt = true; groupUsed = true;
       }
       if (mode === 'arrived') {
         // "Incoming … / parts / And Pickling Time 9:00" — the same material arrived and went in.
@@ -527,7 +534,7 @@ function parsePickling(msg, ctx) {
         flush('pickled', t);
       }
       var headClient = headIt && headIt.clientId != null ? mkGroup(headIt) : null;
-      lastGroup = headClient || group || lastGroup; group = null; carriedGroup = false; family = null; reworkOn = false;
+      lastGroup = headClient || group || lastGroup; group = null; carriedGroup = false; family = null; reworkOn = false; groupUsed = false;
       if (!above && t && t.min != null) { headT = t; group = headGroup; family = midFamily; }
       else { headT = null; headNote = null; blockDest = null; }
       afterTime = true;
@@ -579,7 +586,7 @@ function parsePickling(msg, ctx) {
       !(ctx.partOwners && group.clientId != null && String(ctx.partOwners[rateKey(prodPartBase(line))]) === String(group.clientId));
     if (clientLine || firmy || midName || (!group && it.qty == null && !it.clientId && /^[A-Za-z]/.test(line) && !/\d/.test(line) && below && !prodIsTimeLine(below) && !bareQty(below))) {
       group = { client: it.client || line, clientId: it.clientId != null ? it.clientId : null, clientName: it.clientName || '', how: it.clientHow || (firmy ? 'firm' : 'first') };
-      carriedGroup = false; family = null;
+      carriedGroup = false; family = null; groupUsed = false;
       return;
     }
     if (it.clientId != null) { group = { client: it.client, clientId: it.clientId, clientName: it.clientName, how: it.clientHow }; carriedGroup = false; }
@@ -596,6 +603,7 @@ function parsePickling(msg, ctx) {
     }
     if (family && /^\d/.test(it.part)) it.part = family + ' ' + it.part;
     var rec = prodItemRecord(it, group, raw, n, date, noDate);
+    groupUsed = true;
     if (ownTime) rec.ownTime = ownTime;
     if (leadDest) rec.dest = leadDest;
     if (reworkOn) rec.rework = true;
@@ -713,6 +721,7 @@ function prodIsBatchList(lines) {
 }
 function parseBarrelBatches(msg, ctx, lines, opts) {
   var items = [], notes = [], date = msg.sentOn || ctx.today, noDate = !msg.sentOn, group = null, power = {};
+  if (opts && opts.date) { date = opts.date; noDate = false; }
   var pending = [], loading = null, skip = -1, headUn = null;
   // What is listed under an in ("IN TIME 8:25 AM / KILO LATCH 140 NOS / OUT TIME 9:35 AM", 2 Dec 2026): read and held, and
   // counted where an out written alone after it closes it.
@@ -929,6 +938,9 @@ function parseBarrelBatches(msg, ctx, lines, opts) {
             }
             // "+ ZEPHYR 65 KG": a name the book does not hold, with its own figure, is somebody's lot: asked, never the group's.
             var nm = /^([A-Za-z][A-Za-z.&]*(?:\s+[A-Za-z][A-Za-z.&]*){0,2})\s*(.*)$/.exec(it.part);
+            // "+ (ZEPHYR) 65 KG": words that begin with neither a letter nor a figure name nobody: asked as written, never a throw
+            // (a line under an in is read now, so this line threw there where it had only been listed).
+            if (!nm) { recs.push(record(it, raw, n, true)); return; }
             it.client = nm[1]; it.part = nm[2].replace(/^[\s\-_,]+/, '');
             recs.push(record(it, raw, n, true));
             return;
@@ -1002,9 +1014,11 @@ function parseProductionList(msg, ctx) {
     var bmsg = Object.assign({}, msg, { text: sec.barrel.split('\n').map(function(l) {
       return l.replace(/^([\s\-–—_=*.]*)b[ae]r+[ae]*l+\.?[\s-]+(?=(?:out|in)\s*-*\s*time)/i, '$1').replace(/^([\s\-–—_=*.]*)out\s*-*\s*time\b/i, '$1UNLOAD TIME').replace(/^([\s\-–—_=*.]*)in\s*-*\s*time\b/i, '$1LOADING TIME');
     }).join('\n') });
-    var bread = parseBarrelBatches(bmsg, ctx, String(bmsg.text).split('\n'), { timesFirst: true, outIn: true });
-    if (!sec.pick) return bread;
+    if (!sec.pick) return parseBarrelBatches(bmsg, ctx, String(bmsg.text).split('\n'), { timesFirst: true, outIn: true });
     var pread = parsePickling(Object.assign({}, msg, { text: sec.pick }), ctx);
+    // A date written at the message's head stands in the pickling part's lines: it is the barrel's part's day as well, where
+    // that part writes none of its own. The batches had taken the day the message was sent.
+    var bread = parseBarrelBatches(bmsg, ctx, String(bmsg.text).split('\n'), { timesFirst: true, outIn: true, date: pread.noDate ? null : pread.date });
     return { items: pread.items.concat(bread.items), notes: pread.notes.concat(bread.notes).sort(function(a, b) { return (a.n || 0) - (b.n || 0); }),
       date: pread.items.length ? pread.date : bread.date, noDate: pread.noDate && bread.noDate };
   }

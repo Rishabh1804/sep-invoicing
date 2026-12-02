@@ -167,4 +167,33 @@ test.describe('P292: the vats’ pickling and the barrel’s out and in, in one 
     expect(named.items).toEqual([['barrel', 13, '77 ZT', 33, ''], ['barrel', 11, 'LATCH', 140, '']]);
     expect(named.notes).toEqual([]);
   });
+
+  test('what the final pass found: a client that is written is kept; a date at the head is both parts’ day; an odd line under an in is read, never a throw', async ({ page }) => {
+    await load(page);
+    const short = async (lines: string[]) => { const r = await ev(page, `(${READ})(${JSON.stringify(head + lines.join('\n'))})`) as any; return r[0].items.map((i: any[]) => [i[3], i[4], i[5], i[7], i[10]]); };
+    // A client written with the time, or alone on the line above it, is the client of the load on the time's own line, whatever
+    // the book says of the size: the first fold's owner check had read the book's client there and said "No client written".
+    expect(await short(['LYRA PICKLING TIME 7:20 AM 52×64(20×5)=180 NOS'])).toEqual([[null, 12, '52X64(20X5)', 180, '']]);
+    expect(await short(['PICKLING TIME LYRA 7:20 AM 52×64(20×5)=180 NOS'])).toEqual([[null, 12, '52X64(20X5)', 180, '']]);
+    expect(await short(['LYRA', 'VAT A 1 PICKLING TIME 7:20 AM 52×64(20×5)=180 NOS'])).toEqual([['vat-a1', 12, '52X64(20X5)', 180, '']]);
+    // On a new line too: the client on its own line over the new line's time is kept, and the loads under it carry it, said.
+    expect(await short(['VAT A 2 PICKLING TIME 7:20 AM', 'ORBIT FORGE QX1-213 NOS', 'LYRA', 'VAT A 1 PICKLING TIME 7:40 AM QX7-45 NOS', 'QX8-50 NOS']))
+      .toEqual([['vat-a2', 14, 'QX1', 213, ''], ['vat-a1', 12, 'QX7', 45, ''], ['vat-a1', 12, 'QX8', 50, 'carried']]);
+    // Only a client left open by a load above is checked: with no line written, a size the book has from another is that one's, said.
+    expect(await short(['PICKLING TIME 7:20 AM', 'ORBIT FORGE QX1-213 NOS', 'PICKLING TIME 7:40 AM 52×64(20×5)=180 NOS']))
+      .toEqual([[null, 14, 'QX1', 213, ''], [null, 11, '52X64(20X5)', 180, 'readas']]);
+    // `beside` never where another client is written on the line; the mid-line name never a read-as, nor a firm word alone.
+    expect(await short(['VAT A 1 PICKLING TIME 7:20 AM 52×64(20×5)=180 NOS 44×61(25×5)=150 NOS LYRA QX7-45 NOS']))
+      .toEqual([['vat-a1', 11, '52X64(20X5)', 180, 'readas'], ['vat-a1', null, '44X61(25X5)', 150, 'client'], ['vat-a1', 12, 'QX7', 45, '']]);
+    expect(await short(['BERRAL OUT TIME 8:15 AM KESTREL 26 KG T PIN LYRAA WEDGE 61 KG'])).toEqual([['barrel', 13, '', 26, ''], ['barrel', 13, 'T PIN LYRAA WEDGE', 61, 'between']]);
+    expect(await short(['BERRAL OUT TIME 8:15 AM KESTREL 26 KG T PIN INDUSTRIES WEDGE 61 KG'])).toEqual([['barrel', 13, '', 26, ''], ['barrel', 13, 'T PIN INDUSTRIES WEDGE', 61, 'between']]);
+    // A second in before any out: the first in's loads stay listed, the out counts the second's.
+    expect(await short(['-----BERRAL-----', 'IN TIME 8:25 AM', 'NOVA LATCH 140 NOS', 'IN TIME 9:45 AM', 'LYRA WEDGE 61 KG', 'OUT TIME 10:55 AM'])).toEqual([['barrel', 12, 'WEDGE', 61, '']]);
+    // A date at the message's head is the day of the pickled loads and of the barrel's batches alike.
+    const dated = await ev(page, `parseProdPaste(${JSON.stringify(head + ['01/01/26', 'VAT A 2 PICKLING TIME 7:20 AM ORBIT FORGE QX1-213 NOS', '-----BERRAL-----', 'OUT TIME 77 ZT 33 KG KESTREL 8:15 AM'].join('\n'))}, prodCtx())[0].read.items.map(function(i) { return [i.kind, i.date]; })`);
+    expect(dated).toEqual([['pickled', '2026-01-01'], ['plated', '2026-01-01']]);
+    // A line under an in is read now: one whose words after a count in barrels begin with a bracket is asked, where it threw.
+    const odd = await ev(page, `(function(){ try { var m = parseProdPaste(${JSON.stringify(head + ['BERRAL PRODUCTION', 'KESTREL 77 ZT 33 KG 8:15 AM UNLOAD', '----------------', 'LOADING TIME 8:25 AM', 'KESTREL 2 BERRAL + (ZEPHYR) 65 KG', '9:35 AM UNLOAD'].join('\n'))}, prodCtx())[0]; return [m.read.items.length, m.read.notes.length]; } catch (e) { return 'threw: ' + e.message; } })()`);
+    expect(odd).toEqual([1, 2]);
+  });
 });

@@ -84,9 +84,11 @@ one). The same day P274's sweep met a row the fit book draws only then, and that
 a to-do's figure written as a sentence ran past its dialog (`docs/atlas/insight/home-and-todo.md`); it has its own test, drawn
 on any day.
 
-**The 1st was not the whole of it** (2 Dec 2026). P229 and P270 failed again on `main` on the 2nd: the long book's newest invoice
-is three days old, so the month running holds no invoice until the 4th of the month's days (Stats' worst account has nothing to
-read on the 1st and 2nd), and the Register, which lists the month, is not a screen long until the 14th (P270 scrolls it 600px).
+**The 1st was not the whole of it** (2 Dec 2026). P229 and P270 failed again on `main` on the 2nd. Stats' worst large account
+(`statsWorstHtml`: an account with a tenth of the month's kilos that sits under the full cost) is not drawn from the long book's
+month until the 3rd, and the Register, which lists the month, is not a screen long until the 14th (P270 scrolls it 600px). Which
+of the book's invoices tips the worst account in on the 3rd was not traced: the book holds invoices dated today, yesterday and
+the days before (a first write-up here said its newest was three days old; that was a reading of one loop, and wrong).
 `monthWithRecords(page, fromDay)` takes the first day of a month on which the test reads the month running, 2 where a day's
 records are enough, and pins the page to the last working day of the month before on every day earlier than that: P229 from
 the 3rd, P270 from the 14th. Measured, not reasoned: the node side's clock was moved a whole number of days by a preload and the

@@ -172,7 +172,9 @@ shapes read wrong now read as corrected (P289; every example below is made up):
     counted only where a later message writes its figures again under an out; where the next message opens with an out alone,
     that out has nothing above it and no message counts the batch, so the out is said in the review's notes (*Add it by hand*).
     Nothing carries an open in to the next message yet. A second in before any out leaves the first in's loads listed; the same
-    day's list sent again whole is counted again (no check for a batch sent again, as there is for a pickled load).
+    day's list sent again whole is counted again (no check for a batch sent again, as there is for a pickled load). The
+    barrel's part ends only at a pickling time, so a pickled load written above its time, after the barrel's part, reads as a
+    batch under the last out. A date written at the message's head is both parts' day.
   - **A second client mid-line** ("KILO 26 KG T PIN NOVA WEDGE 61 KG", `readBatch`): after a client's count with no part, the
     words up to the next client's name are that count's part and the name heads a batch of its own. The name is a run of one
     to three words the book holds as written or has learnt, never a read-as; never one word that several clients' names hold
@@ -181,8 +183,9 @@ shapes read wrong now read as corrected (P289; every example below is made up):
     name a client the book does not hold. Not bridged, as before: a part that begins with a figure ("… 26 KG 77 ZT NOVA …").
   - **In the pickling reader**: a time that heads another line's loads ("VAT A 1 PICKLING TIME …" after VAT A 2's) starts
     afresh (`lastHeadLine`): the client written under the line before, on a time's line or a load's, is carried neither to the
-    load on the new time's own line nor to the loads under it. A load on a time's own line with no client written is not the open
-    client's where its part has only ever come from another (the load lines' rule of 25 Nov).
+    load on the new time's own line nor to the loads under it. A client written with the time (before its words, or between
+    them and the clock) or alone on the line straight above it is written for its loads, and is kept, on a new line too. A load
+    on a time's own line is not the client's left open by a load above where its part has only ever come from another.
   - **In every reader** (`prodOwnerFill`): a load written as a size alone, with no client and no owner of its own, cut from the
     same written line as loads the book gives to one client, is read as that client's, said amber (`beside`); never where
     another client is written on that line, and never a load with words of its own, which may be a client the book does not

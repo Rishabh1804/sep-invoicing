@@ -25,13 +25,13 @@ const MORE = ['DELTA STAMPINGS', 'EPSILON FASTENERS', 'ZETA AUTO PARTS', 'ETA EN
 const HANDS = ['Arun Kumar', 'Bina Devi', 'Chandan Mahato', 'Dilip Singh', 'Esha Kumari', 'Faiz Ahmed', 'Gopal Das'];
 const AREAS = ['vat-a1', 'vat-a2', 'barrel', 'pickling-vat', 'vat-a1', 'vat-a2', 'barrel'];
 
-/* Early in a month the long book, whose records end yesterday and whose newest invoice is three days old, holds little of the
-   month running: a card that reads the month to date then says so in place of its figures, and a screen that lists the month is
-   short (1 Dec 2026: P185 and P194 failed on `main`; 2 Dec: P229, still with no invoice in the month, and P270, whose Register is
-   not a screen long until the 14th). A test that asks for the month's own figures pins the page to the last working day of the
-   month before while the month running is younger than it needs: `fromDay` is the first day of a month on which the test reads
-   the month running (2 where a day's records are enough; 3 for the month's first invoice; 14 for a Register a screen long). Call it
-   before the page loads; from that day on it does nothing. */
+/* Early in a month the long book, whose records end yesterday, holds little of the month running: a card that reads the month to
+   date then says so in place of its figures, and a screen that lists the month is short (1 Dec 2026: P185 and P194 failed on
+   `main`; 2 Dec: P229, whose worst large account is not drawn until the 3rd, and P270, whose Register is not a screen long until
+   the 14th: both measured on simulated days, docs/atlas/core/tests.md). A test that asks for the month's own figures pins the
+   page to the last working day of the month before while the month running is younger than it needs: `fromDay` is the first day
+   of a month on which the test reads the month running (2 where a day's records are enough; 3 for Stats' worst account; 14 for
+   a Register a screen long). Call it before the page loads; from that day on it does nothing. */
 export async function monthWithRecords(page: import('@playwright/test').Page, fromDay = 2): Promise<void> {
   const now = new Date();
   if (now.getDate() >= fromDay) return;

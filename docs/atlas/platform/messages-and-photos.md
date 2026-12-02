@@ -57,7 +57,9 @@ the last message of each kind the book holds). P253–P256.
   A day's folded production group that holds one opens, and its summary counts them (*1 reading to check*); a roll whose work
   holds one is not ticked from the start. Every other amber stays with the review: one production message in five carries one,
   most of them a line not written. P291. **Two figures in one unit on one load** (2 Dec 2026, `twocounts`: "RING 915 NOS 2640
-  NOS", of which only the first is counted) is said there the same way, on a production message and on a roll's work. P292.
+  NOS", of which only the first is counted) is said there the same way, on a production message and on a roll's work, and the
+  row's total leaves the second figure out. A roll that waits for its tick this way saves nothing until it is ticked: its
+  marks, its out-times and its EXTRA wait with its work. P292.
 - **The work written into a roll** (28 Nov 2026; `mcRollWork`) is read as Production reads a pasted roll, said on the roll's row
   (*Work: N loads, saved with the roll*) and saved with it; a load with a question leaves the work to its review, the roll saved, said
   once on the done screen (`data-mc-work-left`). It had never been saved from here. **A pickling time sent alone** ("Pickling time

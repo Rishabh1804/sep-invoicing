@@ -4,7 +4,7 @@ domain: floor
 modules: [split/prodparse.js]
 specs: []
 tests: [P189, P220, P222, P264, P277, P289, P291, P292]
-updated: 2026-12-02 (the vats' pickling and the barrel's out and in in one message, an out written alone, a second client mid-line, two figures in one unit: P292); 2026-12-01 (a gauge written with +: P291); 2026-11-30 (a line sent alone, a load arrived and waiting, a load sent again said amber, a clock with no colon, a long dash run: P289); 2026-11-28 (a line before or after the clock, a roll's work, a time sent alone, the loads a first reading missed: P289); 2026-11-27 (a line under each load, loads with no time, the night's work: P289); 2026-11-26 (the pickling hand's times over their loads; the supervisor's day on the lines, the barrel's out and in: P289); 2026-11-25 (the readers set against the owner's export: P289); 2026-11-17 (the day a line was taught is the device's day, written as a date: P277)
+updated: 2026-12-02 (the vats' pickling and the barrel's out and in in one message, an out written alone, a second client mid-line, a new line's time starting afresh, two figures in one unit: P292); 2026-12-01 (a gauge written with +: P291); 2026-11-30 (a line sent alone, a load arrived and waiting, a load sent again said amber, a clock with no colon, a long dash run: P289); 2026-11-28 (a line before or after the clock, a roll's work, a time sent alone, the loads a first reading missed: P289); 2026-11-27 (a line under each load, loads with no time, the night's work: P289); 2026-11-26 (the pickling hand's times over their loads; the supervisor's day on the lines, the barrel's out and in: P289); 2026-11-25 (the readers set against the owner's export: P289); 2026-11-17 (the day a line was taught is the device's day, written as a date: P277)
 ---
 
 ### Production typed as text, a slot a line
@@ -162,25 +162,39 @@ shapes read wrong now read as corrected (P289; every example below is made up):
   "VAT A 2 PICKLING TIME 7:20 AM ORBIT QX1-213 NOS / … / -----BERRAL----- / OUT TIME … / ---IN TIME 8:25 AM----"). The
   barrel's heading had made the whole message the barrel's list, and every pickled load a batch plated on the barrel. Each part is
   now read by its own reader (`prodBarrelSections`, in `parseProductionList`): the barrel's part runs from its heading, alone on
-  its line or leading an out or in time, to a vat's own pickling time or the end; the lines outside it are the pickling
-  reader's where one of them writes a pickling time (where none does, the message is the barrel's alone, as before). Each
-  keeps its lines' numbers. In the barrel's part the heading alone is no batch, and an out or in may sit inside a dashed rule.
-  **An out written alone** ("--OUT TIME 9:35 AM--"), with no batch on its line or under it, is when the loads listed under the
-  in above it came out: a run from the in to the out, counted there (`held`, `outAlone`); they had been listed as loaded and
-  counted nowhere. An out with a batch under it is that batch's, as before; the last in with no out after it stays listed,
-  counted when a later message unloads it; a list that is not the barrel's out and in (the dated batch list, the older timed
-  logs) is untouched. **A second client mid-line** ("KILO 26 KG T PIN NOVA WEDGE 61 KG"): after a client's count with no part,
-  the words up to the next client's name are that count's part and the name heads a batch of its own; only a name the book
-  holds as written. **In the pickling reader**: a time that heads another line's loads ("VAT A 1 PICKLING TIME …" after VAT A
-  2's) starts afresh, so a load under it with no client is not given the last client written under the line before
-  (`lastHeadLine`); and a load with no client and no owner of its own, cut from the same written line as loads the book gives
-  to one client, is read as that client's, said amber (`beside`, `prodOwnerFill`), never where another client is written on
-  that line. **Two figures in one unit on one load** ("RING 915 NOS 2640 NOS") are said amber (`twocounts`): only the first is
-  counted, and the second had been kept beside it and counted nowhere with nothing said; a count and its weight are one load's
-  two figures, as before. It is said on Messages' confirm row too (`MC_SAY`). Set against the corpus the codex holds (its export
-  to 12 Sep 2026, 1,263 messages, and the 510 messages of the book of 23 Nov, each alone and as one paste): four messages read
-  differently, three now carrying the new amber and one batch list (27 Oct) whose second client's lot had been the first's;
-  no message is sorted differently. The export to 30 Nov the earlier passes were set against was not at hand. P292.
+  its line or leading an out or in time, to a pickling time or the end; the lines outside it are the pickling reader's where
+  one of them writes a pickling time (where none does, the message is the barrel's alone, as before). Each keeps its lines'
+  numbers. In the barrel's part the heading alone is no batch, and an out or in may sit inside a dashed rule.
+  - **An out written alone** ("--OUT TIME 9:35 AM--"), with no batch on its line or under it, is when the loads listed under the
+    in above it came out: a run from the in to the out, counted there (`held`, `outAlone`); they had been listed as loaded and
+    counted nowhere. An out with a batch under it is that batch's, as before. A list that is not the barrel's out and in (the
+    dated batch list, the older timed logs) is untouched. **Its limits**: the last in with no out after it stays listed, and is
+    counted only where a later message writes its figures again under an out; where the next message opens with an out alone,
+    that out has nothing above it and no message counts the batch, so the out is said in the review's notes (*Add it by hand*).
+    Nothing carries an open in to the next message yet. A second in before any out leaves the first in's loads listed; the same
+    day's list sent again whole is counted again (no check for a batch sent again, as there is for a pickled load).
+  - **A second client mid-line** ("KILO 26 KG T PIN NOVA WEDGE 61 KG", `readBatch`): after a client's count with no part, the
+    words up to the next client's name are that count's part and the name heads a batch of its own. The name is a run of one
+    to three words the book holds as written or has learnt, never a read-as; never one word that several clients' names hold
+    (`prodSharedWord`) or that only says what kind of firm it is; a joining word ("AND", "LAST") is no part. Where two or more
+    words stand there and no name is found, the batch stays the first client's, as before, said amber (`between`): the words may
+    name a client the book does not hold. Not bridged, as before: a part that begins with a figure ("… 26 KG 77 ZT NOVA …").
+  - **In the pickling reader**: a time that heads another line's loads ("VAT A 1 PICKLING TIME …" after VAT A 2's) starts
+    afresh (`lastHeadLine`): the client written under the line before, on a time's line or a load's, is carried neither to the
+    load on the new time's own line nor to the loads under it. A load on a time's own line with no client written is not the open
+    client's where its part has only ever come from another (the load lines' rule of 25 Nov).
+  - **In every reader** (`prodOwnerFill`): a load written as a size alone, with no client and no owner of its own, cut from the
+    same written line as loads the book gives to one client, is read as that client's, said amber (`beside`); never where
+    another client is written on that line, and never a load with words of its own, which may be a client the book does not
+    hold: that one is asked, as before.
+  - **Two figures in one unit on one load** ("RING 915 NOS 2640 NOS") are said amber (`twocounts`): only the first is counted,
+    and the second had been kept beside it and counted nowhere with nothing said; a count and its weight are one load's two
+    figures, as before. It is said on Messages' confirm row too (`MC_SAY`), whose total leaves the second figure out. In the
+    four such lines known the second figure was work of its own: reading it as a load, or a "+" pair as a sum, is not built.
+  - **Set against the corpus the codex holds** (its export to 12 Sep 2026, 1,263 messages, and the 510 messages of the book of
+    23 Nov, each alone and as one paste): four messages read differently, three now carrying the new amber and one batch list
+    (27 Oct) whose second client's lot had been the first's; no message is sorted differently. The export to 30 Nov the
+    earlier passes were set against was not at hand, and the corpus holds no message of the out-and-in shape. P292.
 - **The loads a first reading missed** (the owner, 28 Nov 2026: *"Yes, update the reader too"*; Production → More → *Loads the reader
   missed*, `prodMissedFind`, `prodMissedAdd`). Every saved paste is read again by the reader as it is now; where it reads more loads
   than were saved from it, those with no saved entry of the same kind, part and figure (then of the same kind and figure, so an entry

@@ -4,7 +4,7 @@ domain: core
 modules: []
 specs: []
 tests: [P21, P73, P228]
-updated: 2026-12-01 (a spec that reads the month's own figures runs a day back on the 1st: monthWithRecords); 2026-11-22 (a spec about the plant at work runs on a working day: onWorkday); 2026-11-20 (P281: the move's waits shortened by a header, on P280's two origins)
+updated: 2026-12-02 (monthWithRecords takes the first day a test reads the month running: P229 from the 3rd, P270 from the 14th); 2026-12-01 (a spec that reads the month's own figures runs a day back on the 1st: monthWithRecords); 2026-11-22 (a spec about the plant at work runs on a working day: onWorkday); 2026-11-20 (P281: the move's waits shortened by a header, on P280's two origins)
 ---
 
 ### Tests
@@ -83,6 +83,17 @@ and does nothing on any other day (where that day is a Sunday, the Saturday befo
 one). The same day P274's sweep met a row the fit book draws only then, and that one was the app's:
 a to-do's figure written as a sentence ran past its dialog (`docs/atlas/insight/home-and-todo.md`); it has its own test, drawn
 on any day.
+
+**The 1st was not the whole of it** (2 Dec 2026). P229 and P270 failed again on `main` on the 2nd: the long book's newest invoice
+is three days old, so the month running holds no invoice until the 4th of the month's days (Stats' worst account has nothing to
+read on the 1st and 2nd), and the Register, which lists the month, is not a screen long until the 14th (P270 scrolls it 600px).
+`monthWithRecords(page, fromDay)` takes the first day of a month on which the test reads the month running, 2 where a day's
+records are enough, and pins the page to the last working day of the month before on every day earlier than that: P229 from
+the 3rd, P270 from the 14th. Measured, not reasoned: the node side's clock was moved a whole number of days by a preload and the
+page's clock pinned to match. As the specs stood: P229 read on days 2 to 5, red on the 2nd and green from the 3rd; P270 on days
+2 to 5, 7, 9, 11 and 13, red, and on 14, 15 and 17, green (the 1st is what CI met on 1 Dec). With the helper as it is now: each
+day from the 1st to the 15th, and the 20th, green. A test that needs the month to hold records of a kind says from which day it
+does; the 1st alone is rarely the whole class.
 
 **The paper record (P228) reads how a document prints, never its laid-out size, and a margin set to `auto` is laid-out size**
 (16 Nov 2026). The spec had recorded the length layout gave the pay slip's signature block, which sits at the foot of its slip

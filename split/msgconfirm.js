@@ -214,7 +214,8 @@ function mcReadProd(rec, o) {
     r.issues.forEach(function(x) { if (x.tone === 'amber' && MC_SAY[x.code]) o.ambers.push(x.text); });
     var cn = r.clientId != null ? prodClientName(r.clientId) : it.client || '';
     if (cn && sum.clients.indexOf(cn) < 0) sum.clients.push(cn);
-    [[it.qty, it.unit], [it.qty2, it.unit2]].forEach(function(q) { if (q[0] != null && (q[1] === 'NOS' || q[1] === 'KG')) sum[q[1]] += Number(q[0]) || 0; });
+    // A second figure in the first's unit is counted nowhere (prodparse.js, twocounts): not in this total either.
+    [[it.qty, it.unit], it.unit2 === it.unit ? [null, null] : [it.qty2, it.unit2]].forEach(function(q) { if (q[0] != null && (q[1] === 'NOS' || q[1] === 'KG')) sum[q[1]] += Number(q[0]) || 0; });
     o.what.push(it.kind === 'downtime' ? 'Power cut ' + (it.time || '?') + ' to ' + (it.to || 'not back')
       : ({ pickled: 'Pickled', plated: 'Plated', arrived: 'Arrived' }[it.kind] || 'Entry') + (it.time ? ' ' + it.time : '') + ' · ' + (cn || 'no client') +
         (it.part ? ' · ' + it.part : '') + (it.gauge ? ' [' + it.gauge + ']' : '') + ' · ' + prodQtyText(it.qty, it.unit) +

@@ -338,7 +338,9 @@ function parsePickling(msg, ctx) {
   // A pickling time with nothing listed above it heads the loads under it (26 Nov 2026: "VAT 2 PICKLING TIME 4:10 PM / 52×64(20×5)
   // =150 NOS"; "NOVA PICKLING TIME 11:40 AM / 48×57…"): each takes it as its own time, until another time, an incoming block or a
   // line heading. Under a time that closed loads above it, the loads under it wait for the next time, as before.
-  var headT = null, headNote = null, waitFrom = null;
+  var headT = null, headNote = null, waitFrom = null, lastHeadLine = null;
+  // Whether a load has been read under the open client: a client written alone, with no load since, is written for what follows.
+  var groupUsed = false;
   // A line that is only a figure and its unit ("1000 NOS"): the quantity of the load written above it, never a part.
   var bareQty = function(l) { var r = prodReadItem(l || '', null); return !r.part && r.qty != null; };
   // Sent after midnight with no date written, a load pickled in the evening is the evening before ("RING--240 nos /
@@ -489,16 +491,33 @@ function parsePickling(msg, ctx) {
         if (claim.length && !tLine) blockDest = null;
       }
       var above = pendingParts.filter(function(x) { return !x._head; }).length;
+      // "VAT A 2 PICKLING TIME … / ORBIT QX1-213 NOS / VAT A 1 PICKLING TIME 7:20 AM 52×64=180 NOS" (2 Dec 2026): a time that heads
+      // another line's loads starts afresh. The client written under the line before, on a time's line or a load's, is not
+      // carried to this line's loads: its own load had taken it with nothing said, and the loads under it as carried.
+      var freshLine = !!tLine && !above && !!lastHeadLine && tLine !== lastHeadLine;
+      if (tLine && !above) lastHeadLine = tLine;
+      // A client written on a line of its own straight above this time is written for its loads, and is kept.
+      if (freshLine) { if (groupUsed) group = null; lastGroup = null; }
+      // A load on the time's own line with no client written: the client written with this time (before its words, or between
+      // them and the clock) or alone on the line above is its client, whatever the book says of the part. Only a client left
+      // open by a load above is not taken where the part has only ever come from another: that load is left for prodOwnerFill
+      // to read as the part's own client, said amber ("PICKLING TIME … / ORBIT QX1-213 NOS / PICKLING TIME 7:40 AM 52×64=180 NOS").
+      var openFor = function(r) {
+        if (headGroup) return headGroup;
+        if (!group || !groupUsed) return group || null;
+        var own = group.clientId != null && r.clientId == null && r.part && ctx.partOwners ? ctx.partOwners[rateKey(prodPartBase(r.part))] : null;
+        return own != null && String(own) !== String(group.clientId) ? null : group;
+      };
       if (headIt) {
         if (tIt && tIt.qty != null && !tIt.part) { headIt.qty = tIt.qty; headIt.unit = tIt.unit; headIt.qtySrc = tIt.qtySrc; tIt = null; }
-        var hRec = prodItemRecord(headIt, headIt.clientId != null ? null : headGroup || group || null, raw, n, date, noDate);
+        var hRec = prodItemRecord(headIt, headIt.clientId != null ? null : openFor(headIt), raw, n, date, noDate);
         if (blockDest) hRec.dest = blockDest;
         pendingParts.push(hRec); pushedAt = true;
       }
       if (tIt && tIt.qty != null) {
         if (midFamily && /^\d/.test(tIt.part)) tIt.part = midFamily + ' ' + tIt.part;
         if (tIt.clientId != null) group = mkGroup(tIt);
-        pendingParts.push(prodItemRecord(tIt, tIt.clientId != null ? null : headGroup || group || null, raw, n, date, noDate)); pushedAt = true;
+        pendingParts.push(prodItemRecord(tIt, tIt.clientId != null ? null : openFor(tIt), raw, n, date, noDate)); pushedAt = true; groupUsed = true;
       }
       if (mode === 'arrived') {
         // "Incoming … / parts / And Pickling Time 9:00" — the same material arrived and went in.
@@ -516,6 +535,9 @@ function parsePickling(msg, ctx) {
       }
       var headClient = headIt && headIt.clientId != null ? mkGroup(headIt) : null;
       lastGroup = headClient || group || lastGroup; group = null; carriedGroup = false; family = null; reworkOn = false;
+      // The client written with this time heads the loads under it; where its own load stood on the time's line, a load has been
+      // read under it, so it is not "written with no load since" when the next line's time comes.
+      groupUsed = pushedAt;
       if (!above && t && t.min != null) { headT = t; group = headGroup; family = midFamily; }
       else { headT = null; headNote = null; blockDest = null; }
       afterTime = true;
@@ -567,7 +589,7 @@ function parsePickling(msg, ctx) {
       !(ctx.partOwners && group.clientId != null && String(ctx.partOwners[rateKey(prodPartBase(line))]) === String(group.clientId));
     if (clientLine || firmy || midName || (!group && it.qty == null && !it.clientId && /^[A-Za-z]/.test(line) && !/\d/.test(line) && below && !prodIsTimeLine(below) && !bareQty(below))) {
       group = { client: it.client || line, clientId: it.clientId != null ? it.clientId : null, clientName: it.clientName || '', how: it.clientHow || (firmy ? 'firm' : 'first') };
-      carriedGroup = false; family = null;
+      carriedGroup = false; family = null; groupUsed = false;
       return;
     }
     if (it.clientId != null) { group = { client: it.client, clientId: it.clientId, clientName: it.clientName, how: it.clientHow }; carriedGroup = false; }
@@ -584,6 +606,7 @@ function parsePickling(msg, ctx) {
     }
     if (family && /^\d/.test(it.part)) it.part = family + ' ' + it.part;
     var rec = prodItemRecord(it, group, raw, n, date, noDate);
+    groupUsed = true;
     if (ownTime) rec.ownTime = ownTime;
     if (leadDest) rec.dest = leadDest;
     if (reworkOn) rec.rework = true;
@@ -654,6 +677,9 @@ function prodItemRecord(it, group, raw, n, date, noDate) {
   if (it.gaugeSlip && it.gauge === it.gaugeSlipTo) rec.issues.push({ tone: 'amber', code: 'gaugeplus', text: 'The gauge is written ' + it.gaugeSlip + ': read as ' + it.gauge.replace('X', '×') + '.' });
   if (it.gaugeLeft && !it.gauge) rec.issues.push({ tone: 'amber', code: 'gaugeleft', text: '"' + it.gaugeLeft + '" is not read as a gauge. If it is the part’s gauge, correct the part to ' + it.gaugeLeftAs + '.' });
   if (it.qty != null && (!it.unit || it.unitGuess)) rec.issues.push({ tone: 'amber', code: 'unit', text: 'No unit written: ' + it.qty + ' read as ' + (it.unit === 'KG' ? 'kg' : 'pieces') + '.' });
+  // "KILO RING 915 NOS 2640 NOS" (2 Dec 2026): a second figure in the same unit is no weight beside a count. Only the first is
+  // counted, so it is said; it had been kept beside the first and counted nowhere, with nothing said.
+  if (it.qty != null && it.qty2 != null && it.unit && it.unit2 === it.unit) rec.issues.push({ tone: 'amber', code: 'twocounts', text: 'Two figures in the same unit on one load (' + it.qty + ' and ' + it.qty2 + ' ' + it.unit + '): only the first is counted. If the second is a load of its own, add it.' });
   if (it.dots) rec.issues.push({ tone: 'info', code: 'dots', text: 'Quantity left as dots in the message.' });
   if (!it.part) rec.issues.push({ tone: 'info', code: 'nopart', text: 'No part named: counted for the client, in no part\u2019s figures.' });
   return rec;
@@ -682,6 +708,14 @@ function prodItemRecord(it, group, raw, n, date, noDate) {
 var PROD_UNLOAD_RE = /\bun\s*(?:lo?a?d|old)(?:ing)?\b(?:\s*(?:timing|time|tim)\b)?/i;
 var PROD_LOADING_RE = /(?:^|[^A-Za-z])(?:loading|lodinig|loding|load)\b(?:\s*(?:timing|time)\b)?/i;
 var PROD_CLOCK_RE = /\b(\d{1,2}\s*[:.]\s*\d{2}\s*(?:[ap]\.?\s?m\.?)?|\d{1,2}\s*[ap]\.?\s?m\.?)(?![\d])/i;
+/* A word that several clients' names hold ("INDUSTRIES" in two of them): alone, it names none of them. */
+function prodSharedWord(word, idx) {
+  var w = String(word || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), n = 0;
+  if (!w || !idx || !idx.list) return false;
+  idx.list.forEach(function(c) { if (String(c.name || '').toUpperCase().replace(/[^A-Z0-9 ]+/g, ' ').split(/\s+/).indexOf(w) >= 0) n++; });
+  return n > 1;
+}
+var PROD_JOIN_RE = /^(?:and|or|with|plus|last|rework|re|done)$/i;
 function prodIsBatchList(lines) {
   var dashed = lines.some(function(l) { return /^\s*-{6,}\s*$/.test(l); });
   var unload = lines.some(function(l) { return PROD_UNLOAD_RE.test(l); });
@@ -690,7 +724,11 @@ function prodIsBatchList(lines) {
 }
 function parseBarrelBatches(msg, ctx, lines, opts) {
   var items = [], notes = [], date = msg.sentOn || ctx.today, noDate = !msg.sentOn, group = null, power = {};
+  if (opts && opts.date) { date = opts.date; noDate = false; }
   var pending = [], loading = null, skip = -1, headUn = null;
+  // What is listed under an in ("IN TIME 8:25 AM / KILO LATCH 140 NOS / OUT TIME 9:35 AM", 2 Dec 2026): read and held, and
+  // counted where an out written alone after it closes it.
+  var loaded = [], loadAt = null, heldGroup = null, loadNote = null;
   // Times written over their batches, or under them: a numbered list writes them over, and so does one whose last unload
   // time alone on its line has a batch written under it. A list that writes them under ends on its last unload.
   var aloneUn = function(l) { var c = prodUnnumber(l).trim(); return PROD_UNLOAD_RE.test(c) && PROD_CLOCK_RE.test(c) && !/\d\s*(kg|kgs|nos|no|pcs)\b/i.test(c); };
@@ -721,6 +759,7 @@ function parseBarrelBatches(msg, ctx, lines, opts) {
   var record = function(it, raw, n, noGroup) {
     var rec = prodItemRecord(it, it.clientId != null || noGroup ? null : group, raw, n, date, false);
     if (it.clientId == null && !noGroup && group) rec._carried = true;
+    if (it._between && rec.clientId != null) rec.issues.push({ tone: 'amber', code: 'between', text: 'The count before this has no part written, and "' + it._between + '" stands between the two: its part, or a client the book does not hold. Check whose this is.' });
     rec.kind = 'plated'; rec.line = 'barrel'; rec.lineSrc = 'written'; rec.slot = 'day'; rec.basis = 'relay';
     if (it.clientId != null) group = { client: it.client, clientId: it.clientId, clientName: it.clientName, how: it.clientHow };
     return rec;
@@ -734,20 +773,34 @@ function parseBarrelBatches(msg, ctx, lines, opts) {
     // "1) UNLOAD TIME 8:50 AM …", "4) 2:20 PM UNLOAD …" (owner, 25 Nov 2026): a batch's number is not its client or its part.
     var core = prodUnnumber(line).replace(/^[\s\-–—_=*.]+|[\s\-–—_=*.]+$/g, '');
     if (!core) { pending = []; loading = null; headUn = null; return; }
-    if (/^(and|end)$/i.test(core) || /^b[ae]r+[ae]*l+\.?\s*production$/i.test(core)) return;
+    // "-----BERRAL-----" over the barrel's out and in: the list's heading, never a batch.
+    if (/^(and|end)$/i.test(core) || /^b[ae]r+[ae]*l+\.?\s*production$/i.test(core) || /^b[ae]r+[ae]*l+\.?$/i.test(core)) return;
     var dm = core.replace(/\s+/g, '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})\/*$/);
     if (dm) { if (isoFromDmy(dm[1], dm[2], dm[3])) { date = isoFromDmy(dm[1], dm[2], dm[3]); noDate = false; } return; }
     if (prodIsPowerLine(core)) { prodPowerStep(power, core, raw, n, date, date === msg.sentOn ? msg.sentAt : null, items, notes); return; }
+    // What a held line reads as, the client written above the in left as it was: a batch after the in that names no client
+    // still takes the one it took before.
+    var hold = function(t, note) {
+      var g0 = group;
+      if (heldGroup) group = heldGroup;
+      if (/\d\s*(?:kgs?|nos|no|pcs)\b/i.test(t)) { loaded.push({ recs: readBatch(t, raw, n, null), note: note }); heldGroup = group; }
+      else { var ch = prodMatchClient(t, ctx.clients); if (ch) { heldGroup = { client: t, clientId: ch.id, clientName: ch.name, how: ch.how }; loaded.push({ recs: [], note: note }); } }
+      group = g0;
+    };
     if (!PROD_UNLOAD_RE.test(core) && PROD_LOADING_RE.test(core)) {
       var lt = clockOf(core);
       loading = lt && lt.min != null ? relayClockLabel(lt.min) : 'the end of the day';
+      loadAt = lt && lt.min != null ? lt : null; loaded = []; heldGroup = null;
       var rest = core.replace(PROD_LOADING_RE, ' ').replace(lt ? lt.text : '', ' ').trim();
-      notes.push({ n: n, raw: raw, text: 'Loaded at ' + loading + (rest ? ': ' + rest : '') + '. Counted when it is unloaded' });
+      var ln0 = { n: n, raw: raw, text: 'Loaded at ' + loading + (rest ? ': ' + rest : '') + '. Counted when it is unloaded' };
+      notes.push(ln0); loadNote = ln0;
+      if (rest) hold(rest, ln0);
       return;
     }
     // A later out ("BERRAL OUT TIME …" after an IN) ends what was loaded: its batches are unloaded again.
-    if (loading && PROD_UNLOAD_RE.test(core)) { loading = null; pending = []; }
-    if (loading) { notes.push({ n: n, raw: raw, text: 'Loaded at ' + loading + ': counted when it is unloaded' }); return; }
+    var held = null;
+    if (loading && PROD_UNLOAD_RE.test(core)) { held = { list: loaded, at: loadAt, group: heldGroup, note: loadNote }; loading = null; pending = []; loaded = []; loadAt = null; heldGroup = null; }
+    if (loading) { var ln1 = { n: n, raw: raw, text: 'Loaded at ' + loading + ': counted when it is unloaded' }; notes.push(ln1); hold(core, ln1); return; }
     var un = null, text = core;
     if (PROD_UNLOAD_RE.test(core)) {
       text = core.replace(PROD_UNLOAD_RE, ' ');
@@ -762,6 +815,42 @@ function parseBarrelBatches(msg, ctx, lines, opts) {
       if (!un) un = { min: null, issue: { tone: 'amber', code: 'time', text: 'No unload time read for this batch.' } };
       text = text.replace(/\s+/g, ' ').trim();
     }
+    var recs = readBatch(text, raw, n, un);
+    // "IN TIME 8:25 AM / KILO LATCH 140 NOS / OUT TIME 9:35 AM" (2 Dec 2026): an out written alone, with no batch on its line or
+    // under it, is when the loads listed under the in above it came out. They ran from the in to the out, and are counted here;
+    // they had been listed as loaded and counted nowhere. An out with its own batches, or with a batch under it, reads as before,
+    // and so does every list that is not the barrel's out and in (the older timed logs, counted in barrels, stay listed).
+    if (opts && opts.outIn && held && held.list.some(function(h) { return h.recs.length; }) && un && un.min != null && !recs.length && outAlone(i + 1)) {
+      held.list.forEach(function(h) {
+        var k = notes.indexOf(h.note);
+        if (k >= 0) notes.splice(k, 1);
+        h.recs.forEach(function(r) { if (held.at) { r.time = prodHhmm(held.at.min); if (held.at.issue) r.issues.push(held.at.issue); } items.push(r); });
+        close(h.recs, un);
+      });
+      if (held.note && notes.indexOf(held.note) >= 0) notes.splice(notes.indexOf(held.note), 1);
+      if (held.group) group = held.group;
+      headUn = null; pending = [];
+      return;
+    }
+    // An out alone with nothing above it to close and nothing under it: what came out was listed under an in in an earlier
+    // message, and no message counts it. Said, so it is added by hand; it had been passed over with nothing said.
+    if (opts && opts.outIn && un && un.min != null && !recs.length && !pending.length && outAlone(i + 1)) {
+      notes.push({ n: n, raw: raw, text: 'Out at ' + relayClockLabel(un.min) + ' with no batch written on it or under it: what came out is listed in an earlier message and is counted from neither. Add it by hand' });
+      headUn = null;
+      return;
+    }
+    if (timesFirst && un && !recs.length && !pending.length && un.min != null) { headUn = un; return; }
+    // In a list that writes its times over its batches, a time with batches on its own line heads the lines under it too.
+    if (un) { headUn = timesFirst && un.min != null ? un : null; close(pending.concat(recs), un); pending = []; }
+    else if (headUn) close(recs, headUn);
+    else pending = pending.concat(recs);
+    recs.forEach(function(r) { items.push(r); });
+  });
+  if (noDate) items.forEach(function(it) { it.issues.push({ tone: 'amber', code: 'nodate', text: 'No date on the list: read as ' + date + '.' }); });
+  prodPowerEnd(power, date, items);
+  return { items: items, notes: notes, date: date, noDate: noDate };
+  // A batch line's records. `un` is the unload time read on the line, where it has one.
+  function readBatch(text, raw, n, un) {
     var recs = [];
     if (text) {
       // Barrels counted in barrels: a count before the word is a batch with no figure, asked, for the client written
@@ -806,7 +895,38 @@ function parseBarrelBatches(msg, ctx, lines, opts) {
         chunks.forEach(function(c) {
           c = c.replace(/^[\s+,&-]+|[\s+,&-]+$/g, '');
           if (!c) return;
+          // "KILO 26 KG T PIN NOVA WEDGE 61 KG" (2 Dec 2026): after a client's count with no part, the words up to the next
+          // client's name are that count's part, and the name heads a batch of its own. The second batch had been the first
+          // client's, under a part made of the first's part and the second's name. The name is a run of one to three words the
+          // book holds as written or has learnt, never read-as, and never one word that several clients' names share or that
+          // only says what kind of firm it is; a joining word ("AND", "LAST") is no part. Where words stand there and no name is
+          // found, the batch stays the first client's, as before, and that is said amber: the words may name a client the book
+          // does not hold.
+          var prevB = recs[recs.length - 1], wc = c.split(/\s+/), between = null;
+          if (!lastBr && prevB && prevB.clientId != null && !prevB.part && prevB.qty != null && /^[A-Za-z]/.test(c) && !prodReadItem(c, ctx.clients).client) {
+            var isWord = function(w) { return /^[A-Za-z][A-Za-z.&]*$/.test(w); }, cutAt = -1;
+            for (var wk = 1; wk < wc.length && cutAt < 0; wk++) {
+              if (!isWord(wc[wk - 1])) break;
+              for (var wl = Math.min(3, wc.length - wk); wl >= 1 && cutAt < 0; wl--) {
+                var run = wc.slice(wk, wk + wl);
+                if (!run.every(isWord)) continue;
+                var wh = prodMatchClient(run.join(' '), ctx.clients);
+                if (!wh || wh.how === 'read-as' || (wl === 1 && (PROD_FIRM_RE.test(run[0]) || prodSharedWord(run[0], ctx.clients)))) continue;
+                cutAt = wk;
+              }
+            }
+            if (cutAt > 0) {
+              var pre = wc.slice(0, cutAt).filter(function(w) { return !PROD_JOIN_RE.test(w); }).join(' ');
+              if (pre) { prevB.part = pre; prevB.gauge = prevB.gauge || lineGauge(pre); prevB.issues = prevB.issues.filter(function(x) { return x.code !== 'nopart'; }); }
+              c = wc.slice(cutAt).join(' ');
+            } else {
+              var lead = [];
+              for (var wj = 0; wj < wc.length && isWord(wc[wj]); wj++) lead.push(wc[wj]);
+              if (lead.length >= 2) between = lead.join(' ');
+            }
+          }
           var it = prodReadItem(c, ctx.clients);
+          if (between) it._between = between;
           if (lastBr && it.clientId == null) {
             if (it.qty == null) {
               // "NOVA 2 BERRAL NATBOLLT": the word after the count is the counted barrels' part.
@@ -821,6 +941,9 @@ function parseBarrelBatches(msg, ctx, lines, opts) {
             }
             // "+ ZEPHYR 65 KG": a name the book does not hold, with its own figure, is somebody's lot: asked, never the group's.
             var nm = /^([A-Za-z][A-Za-z.&]*(?:\s+[A-Za-z][A-Za-z.&]*){0,2})\s*(.*)$/.exec(it.part);
+            // "+ (ZEPHYR) 65 KG": words that begin with neither a letter nor a figure name nobody: asked as written, never a throw
+            // (a line under an in is read now, so this line threw there where it had only been listed).
+            if (!nm) { recs.push(record(it, raw, n, true)); return; }
             it.client = nm[1]; it.part = nm[2].replace(/^[\s\-_,]+/, '');
             recs.push(record(it, raw, n, true));
             return;
@@ -855,16 +978,30 @@ function parseBarrelBatches(msg, ctx, lines, opts) {
       if (r.part && r.part.toUpperCase().endsWith(tailC[1].trim().toUpperCase())) r.part = r.part.slice(0, -tailC[1].trim().length).trim();
     });
     recs.forEach(function(r) { delete r._carried; });
-    if (timesFirst && un && !recs.length && !pending.length && un.min != null) { headUn = un; return; }
-    // In a list that writes its times over its batches, a time with batches on its own line heads the lines under it too.
-    if (un) { headUn = timesFirst && un.min != null ? un : null; close(pending.concat(recs), un); pending = []; }
-    else if (headUn) close(recs, headUn);
-    else pending = pending.concat(recs);
-    recs.forEach(function(r) { items.push(r); });
+    return recs;
+  }
+  // Whether nothing a later out could head stands under an out written alone: the list's end, another in or out, or a line
+  // with no figure. A batch written under it is that out's own, as a list that writes its times over its batches is read.
+  function outAlone(from) {
+    var nx = '';
+    for (var k = from; k < lines.length && !nx; k++) { if (k > skip) nx = prodUnnumber(String(lines[k] || '').trim()).replace(/^[\s\-–—_=*.]+|[\s\-–—_=*.]+$/g, ''); }
+    return !nx || PROD_UNLOAD_RE.test(nx) || PROD_LOADING_RE.test(nx) || !/\d\s*(?:kgs?|nos|no|pcs)\b/i.test(nx);
+  }
+}
+/* A message that holds the vats' pickling and the barrel's out and in (2 Dec 2026), as two texts of the same length: `pick`, the
+   lines outside the barrel's part, and `barrel`, the lines from the barrel's heading (alone on its line, or leading an out or in
+   time) to a pickling time or the end. Each keeps the other's lines blank, so a line's number is the message's. `pick`
+   is empty where no line outside the barrel's part writes a pickling time: the message is then the barrel's alone, as before. */
+var PROD_BARREL_HEAD_RE = /^[\s\-–—_=*.]*b[ae]r+[ae]*l+\.?[\s\-–—_=*.]*(?:$|(?:out|in)\s*-*\s*time)/i;
+function prodBarrelSections(text) {
+  var lines = String(text || '').split('\n'), inBarrel = false, pick = [], barrel = [];
+  lines.forEach(function(l) {
+    if (PROD_BARREL_HEAD_RE.test(l)) inBarrel = true;
+    else if (inBarrel && prodIsTimeLine(l)) inBarrel = false;
+    pick.push(inBarrel ? '' : l); barrel.push(inBarrel ? l : '');
   });
-  if (noDate) items.forEach(function(it) { it.issues.push({ tone: 'amber', code: 'nodate', text: 'No date on the list: read as ' + date + '.' }); });
-  prodPowerEnd(power, date, items);
-  return { items: items, notes: notes, date: date, noDate: noDate };
+  if (!pick.some(prodIsTimeLine)) return { pick: '', barrel: String(text || '') };
+  return { pick: pick.join('\n'), barrel: barrel.join('\n') };
 }
 function parseProductionList(msg, ctx) {
   if (relayIsLineDay(msg.text) === 'opening') return parseVatOpening(msg, ctx);
@@ -872,10 +1009,21 @@ function parseProductionList(msg, ctx) {
   // "BERRAL OUT TIME 8:50 AM …" / "IN TIME 9:05 AM …" (the supervisor, 26 Nov 2026): out is the unload, in the load, read as
   // the batch list reads UNLOAD and LOADING.
   if (relayIsLineDay(msg.text) === 'barrel') {
-    msg = Object.assign({}, msg, { text: String(msg.text).split('\n').map(function(l) {
-      return l.replace(/^\s*-*\s*b[ae]r+[ae]*l+\.?[\s-]+(?=(?:out|in)\s*-*\s*time)/i, '').replace(/^\s*out\s*-*\s*time\b/i, 'UNLOAD TIME').replace(/^\s*in\s*-*\s*time\b/i, 'LOADING TIME');
+    // "VAT A 2 PICKLING TIME 7:20 AM … / -----BERRAL----- / OUT TIME …" (the supervisor, 2 Dec 2026): the vats' pickling and the
+    // barrel's out and in in one message. Each part is read by its own reader, its lines keeping their numbers; read whole as
+    // the barrel's list, every pickled load had been a batch plated on the barrel.
+    var sec = prodBarrelSections(msg.text);
+    // The out and in may sit inside a dashed rule ("---IN TIME 8:25 AM----"): the rule is no part of the words.
+    var bmsg = Object.assign({}, msg, { text: sec.barrel.split('\n').map(function(l) {
+      return l.replace(/^([\s\-–—_=*.]*)b[ae]r+[ae]*l+\.?[\s-]+(?=(?:out|in)\s*-*\s*time)/i, '$1').replace(/^([\s\-–—_=*.]*)out\s*-*\s*time\b/i, '$1UNLOAD TIME').replace(/^([\s\-–—_=*.]*)in\s*-*\s*time\b/i, '$1LOADING TIME');
     }).join('\n') });
-    return parseBarrelBatches(msg, ctx, String(msg.text).split('\n'), { timesFirst: true });
+    if (!sec.pick) return parseBarrelBatches(bmsg, ctx, String(bmsg.text).split('\n'), { timesFirst: true, outIn: true });
+    var pread = parsePickling(Object.assign({}, msg, { text: sec.pick }), ctx);
+    // A date written at the message's head stands in the pickling part's lines: it is the barrel's part's day as well, where
+    // that part writes none of its own. The batches had taken the day the message was sent.
+    var bread = parseBarrelBatches(bmsg, ctx, String(bmsg.text).split('\n'), { timesFirst: true, outIn: true, date: pread.noDate ? null : pread.date });
+    return { items: pread.items.concat(bread.items), notes: pread.notes.concat(bread.notes).sort(function(a, b) { return (a.n || 0) - (b.n || 0); }),
+      date: pread.items.length ? pread.date : bread.date, noDate: pread.noDate && bread.noDate };
   }
   var lines = String(msg.text || '').split('\n'), items = [], notes = [];
   // Before 19 May the list was a timed log of unload and load cycles counted in barrels ("Unlod time 10:00am /
@@ -1288,7 +1436,24 @@ function prodOwnerFill(items, ctx) {
     it.clientId = rec.id; it.clientName = rec.name;
     it.issues = it.issues.filter(function(x) { return x.code !== 'client'; });
     it.issues.push({ tone: 'amber', code: 'readas', text: 'No client written: ' + it.part + ' has only ever come from ' + rec.name + '.' });
+    it._owned = true;
   });
+  // "52×64(20×5)=180 NOS 44×61(25×5)=150 NOS" with no client written (2 Dec 2026): a size cut from the same written line as
+  // loads the book gives to one client, with no owner of its own, is read as that client's, said amber. A load with words of
+  // its own is left asked: the words may be a client the book does not hold.
+  items.forEach(function(it) {
+    if (it.kind === 'downtime' || it.clientId != null || it.client || !it.part) return;
+    // Only a load written as a size alone ("44×61(25×5)"): words on it may be a name the book does not hold, and that is asked.
+    if (!/^\d{2,3}(?:\s*\+\s*\d{1,2})?\s*X\s*\d/i.test(String(it.part).replace(/[×✕]/g, 'X'))) return;
+    var mates = items.filter(function(x) { return x !== it && x.n === it.n && x.kind === it.kind && x._owned; });
+    if (!mates.length || mates.some(function(x) { return String(x.clientId) !== String(mates[0].clientId); })) return;
+    // Never where another client is written on that line.
+    if (items.some(function(x) { return x !== it && x.n === it.n && x.kind !== 'downtime' && !x._owned && (x.clientId != null || x.client) && String(x.clientId) !== String(mates[0].clientId); })) return;
+    it.clientId = mates[0].clientId; it.clientName = mates[0].clientName;
+    it.issues = it.issues.filter(function(x) { return x.code !== 'client'; });
+    it.issues.push({ tone: 'amber', code: 'beside', text: 'No client written: read as ' + mates[0].clientName + ', as the load beside it on the line is read from the book.' });
+  });
+  items.forEach(function(it) { delete it._owned; });
 }
 /* ---------- A message no reader knows: entered by hand from its text, and its lines learnt ----------
    Owner, 17 Nov 2026: a paste refused ("No pickling or production lines found in that text") "should lead the app user to

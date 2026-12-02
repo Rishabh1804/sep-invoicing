@@ -30,7 +30,8 @@ const shown = (page: Page) => page.evaluate(() => Array.from(document.querySelec
 export async function twoViews(page: Page, desktop: boolean) {
   const errs: string[] = [];
   page.on('pageerror', e => errs.push(e.message));
-  await monthWithRecords(page);
+  // The worst large account is read from the month's invoices: with the long book it is drawn from the 3rd (measured).
+  await monthWithRecords(page, 3);
   await loadAppWithState(page, longBook());
   await openStats(page);
   await expect(page.locator('#statsToolbar .inv-viewtab')).toHaveText(['Dashboard', 'Tables']);

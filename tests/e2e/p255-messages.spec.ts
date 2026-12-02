@@ -84,8 +84,9 @@ test.describe('P255: the Messages screen (phone)', () => {
     // A message no reader takes is kept too, as Not read; the same words on another day are another message.
     await ev(page, `mvKeepPaste(${JSON.stringify(wa(DAY, '10:00 AM', 'Lima Tudu') + 'Tea at four')})`);
     await ev(page, `mvKeepPaste(${JSON.stringify(wa(shift(DAY, -1), '10:00 AM', 'Lima Tudu') + 'Tea at four')})`);
-    s = await readStoredState(page);
-    expect(s.messages.filter((m: any) => m.text === 'Tea at four').map((m: any) => m.status)).toEqual(['notread', 'notread']);
+    // Each keep saves on its own, and the save is not awaited by the call: read the store until the second has landed (read at
+    // once, it held one of the two about one run in six, on `main` as well; 2 Dec 2026).
+    await expect.poll(async () => (await readStoredState(page)).messages.filter((m: any) => m.text === 'Tea at four').map((m: any) => m.status)).toEqual(['notread', 'notread']);
   });
 
   test('cash paid out pasted is marked saved by its own save', async ({ page }) => {

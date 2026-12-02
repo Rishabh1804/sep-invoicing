@@ -121,7 +121,8 @@ test.describe('P270: navigation sweep', () => {
   });
 
   test('Back comes back to the rows the screen was left at, not its top; a tap moving on the next screen still opens at its top', async ({ page }) => {
-    await monthWithRecords(page);
+    // The Register lists the month: with the long book it is a screen long, and more, from the 14th.
+    await monthWithRecords(page, 14);
     await loadAppWithState(page, longBook());
     await switchTab(page, 'pageRegister');
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeGreaterThan(700);

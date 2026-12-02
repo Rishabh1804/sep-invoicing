@@ -4,7 +4,7 @@ domain: floor
 modules: [split/prodparse.js]
 specs: []
 tests: [P189, P220, P222, P264, P277, P289, P291, P292, P293]
-updated: 2026-12-02 (the barrel's part ends at a vat's heading, a clock written before the client, a load with no unit at a line's end: P293; the vats' pickling and the barrel's out and in in one message, an out written alone, a second client mid-line, a new line's time starting afresh, two figures in one unit: P292); 2026-12-01 (a gauge written with +: P291); 2026-11-30 (a line sent alone, a load arrived and waiting, a load sent again said amber, a clock with no colon, a long dash run: P289); 2026-11-28 (a line before or after the clock, a roll's work, a time sent alone, the loads a first reading missed: P289); 2026-11-27 (a line under each load, loads with no time, the night's work: P289); 2026-11-26 (the pickling hand's times over their loads; the supervisor's day on the lines, the barrel's out and in: P289); 2026-11-25 (the readers set against the owner's export: P289); 2026-11-17 (the day a line was taught is the device's day, written as a date: P277)
+updated: 2026-12-02 (the barrel's part ends at a vat's heading, a clock written before the client, a load with no unit at a line's end, what is not read said: P293; the vats' pickling and the barrel's out and in in one message, an out written alone, a second client mid-line, a new line's time starting afresh, two figures in one unit: P292); 2026-12-01 (a gauge written with +: P291); 2026-11-30 (a line sent alone, a load arrived and waiting, a load sent again said amber, a clock with no colon, a long dash run: P289); 2026-11-28 (a line before or after the clock, a roll's work, a time sent alone, the loads a first reading missed: P289); 2026-11-27 (a line under each load, loads with no time, the night's work: P289); 2026-11-26 (the pickling hand's times over their loads; the supervisor's day on the lines, the barrel's out and in: P289); 2026-11-25 (the readers set against the owner's export: P289); 2026-11-17 (the day a line was taught is the device's day, written as a date: P277)
 ---
 
 ### Production typed as text, a slot a line
@@ -202,17 +202,23 @@ shapes read wrong now read as corrected (P289; every example below is made up):
     (27 Oct) whose second client's lot had been the first's; no message is sorted differently. The export to 30 Nov the
     earlier passes were set against was not at hand, and the corpus holds no message of the out-and-in shape. P292.
 - **2 Dec 2026, the afternoon** (the supervisor's next message: the barrel's out and in first, then "-----VAT A 1-------" and
-  "-----VAT 2----" over each vat's pickling). **The barrel's part ends at a vat's heading alone on its line** as well as at a
-  pickling time (`prodVatHead`, `prodBarrelSections`), and the heading is the line of the loads under it; the part had run on,
-  and a vat's loads were listed as loaded in the barrel and counted nowhere. **A clock written before the client** ("7:20 AM
-  NOVA RING PICKLING 52×64(20×5)=180 NOS 8:10 AM 48×57(20×5)=90 NOS", `prodClockFirst`): the clock first, the client and its
-  family, PICKLING with no TIME, the loads; a second clock among the loads is the time of the loads after it. It is read as
-  the time lines the reader knows ("PICKLING TIME NOVA RING 7:20 AM …", "PICKLING TIME 8:10 AM …"), and sorted as a pickling
-  message when sent alone; it had been no time line. Only a line that begins with a clock and writes the word; a clock after
-  a count on any other line is left as it was. **The last load on a line, written with no unit** ("… 48×57(20×5)=120 NOS
-  44×61(25×5)=90"), is a load of its own, its unit said as guessed (`prodLoadCuts`); a bare figure after a gauge's bracket is
-  the count (`prodReadItem`). It had been dropped with nothing said. The corpus the codex holds reads as it did on P292's
-  build; it holds none of these shapes. P293.
+  "-----VAT 2----" over each vat's pickling; P293, every example made up). **The barrel's part ends at a vat's heading alone
+  on its line** as well as at a pickling time (`prodVatHead`, `prodBarrelSections`), and the heading is the line of the loads
+  under it; an out or in time under a vat's part is the barrel's again. A vat's name alone always ends the part. **A clock
+  written before the client** ("9:50 AM NOVA RING PICKLING 52×64(20×5)=180 NOS 11:40 AM 48×57(20×5)=90 NOS",
+  `prodClockFirst`) is read as the time lines the reader knows ("PICKLING TIME NOVA RING 9:50 AM …", "PICKLING TIME 11:40 AM
+  …"): the client may be missing, RE PICKLING is kept, a vat after a count stays with its load, and a family before the word is
+  the part of a figure written alone. A clock has its colon or its AM or PM ("12.50 KG" is a weight) and is never the client's
+  name. Only a line's start is read so: `prodLoadCuts` and a roll's work never cut at such a tail. Sent alone it sorts as
+  pickling where a count stands after the word or under it (`prodClockFirstLoads`), after the roll's, the list's and the slot
+  log's tests; a chat line of that shape with a count sorts so too, and is asked its client in red. **The last load on a
+  line, written with no unit** ("… 48×57(20×5)=120 NOS 44×61(25×5)=90"), is a load, its unit said as guessed
+  (`PROD_BARE_LOAD_RE`: a size, then its gauge or "=" or a dash, then the figure, after a load itself written by its size), in
+  pickling, a roll's work and the opening day; a bare figure after one size's gauge is the count (`prodReadItem`). **What is
+  still not read is said**: a size after a load's count (`unread`, amber), a figure after the opening day's last count and a
+  load on a pickling time's own line under an incoming block (notes). Two loads with no unit on one line are asked, as before.
+  Messages says `unit` and `unread` on the row. The corpus (above) reads as on P292's build but for one message of Dec 2025,
+  whose two dropped loads are now said.
 - **The loads a first reading missed** (the owner, 28 Nov 2026: *"Yes, update the reader too"*; Production → More → *Loads the reader
   missed*, `prodMissedFind`, `prodMissedAdd`). Every saved paste is read again by the reader as it is now; where it reads more loads
   than were saved from it, those with no saved entry of the same kind, part and figure (then of the same kind and figure, so an entry

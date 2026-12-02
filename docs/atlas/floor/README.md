@@ -17,3 +17,8 @@ Route: `CLAUDE.md` → `docs/atlas/INDEX.md` → this file → a topic → the c
 | [Stock: on paper, entries checked, messages, by line, reorder](stock-more.md) | Stock on paper; Stock entries checked before believed; Stock messages of October 2026; Stock by line; Stock reorder list | `stocksheet.js` | 8.7 |
 | [Shifts by line: the night shift](shifts.md) | Shifts by line: the night shift | `shifts.js` | 6.6 |
 | [Floor photos: the log, the areas, tagging](floor-photos.md) | Floor photos | `floorphotos.js` | 3.0 |
+
+See also: **what reads a saved production entry** (checked 2 Dec 2026, P293's chain): Production's own screens, `planner.js`,
+`client-perf.js`, `report.js`, `advice.js`, `flow.js`, `cost.js`, `floor.js`, `today.js`, `widgetcards.js`, `dataview.js`,
+`knowledge.js`. None of `invoice-ops.js`, `credit-note.js`, `statement.js`, `bank.js`, `payroll.js`, `payslip.js` calls a
+`prod…` function or reads `S.production`: a misread load reaches Production's figures, never an invoice, a rate or a payment.

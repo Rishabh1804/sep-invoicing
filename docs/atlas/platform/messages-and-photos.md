@@ -3,8 +3,8 @@ subject: "WhatsApp messages, photos and the Tata release read by Claude"
 domain: platform
 modules: [split/msgconfirm.js, split/msgprofile.js, split/msgstore.js, split/msgview.js, split/photoread.js, split/scanner.js, split/tatarelease.js, split/wazip.js]
 specs: [docs/MESSAGES.md]
-tests: [P253, P256, P257, P263, P288, P289, P291, P292]
-updated: 2026-12-02 (two figures in one unit said on the confirm row: P292); 2026-12-01 (messages copied on the phone, no year: P291); 2026-11-30 (a line sent alone, a load sent again, all out, a day off: P289); 2026-11-28 (a roll's work saved with it, a pickling time sent alone: P289); 2026-11-25 (the stock in a roll saved with it, a power back on its own: P289); 2026-11-23 (a coded sheet photographed again replaces its earlier reading, P288); 2026-11-11 (moved verbatim from CLAUDE.md)
+tests: [P253, P256, P257, P263, P288, P289, P291, P292, P293]
+updated: 2026-12-02 (a guessed unit and an unread size said on the confirm row: P293; two figures in one unit said on the confirm row: P292); 2026-12-01 (messages copied on the phone, no year: P291); 2026-11-30 (a line sent alone, a load sent again, all out, a day off: P289); 2026-11-28 (a roll's work saved with it, a pickling time sent alone: P289); 2026-11-25 (the stock in a roll saved with it, a power back on its own: P289); 2026-11-23 (a coded sheet photographed again replaces its earlier reading, P288); 2026-11-11 (moved verbatim from CLAUDE.md)
 ---
 
 ### WhatsApp messages: kept, read, confirmed
@@ -59,7 +59,9 @@ the last message of each kind the book holds). P253–P256.
   most of them a line not written. P291. **Two figures in one unit on one load** (2 Dec 2026, `twocounts`: "RING 915 NOS 2640
   NOS", of which only the first is counted) is said there the same way, on a production message and on a roll's work, and the
   row's total leaves the second figure out. A roll that waits for its tick this way saves nothing until it is ticked: its
-  marks, its out-times and its EXTRA wait with its work. P292.
+  marks, its out-times and its EXTRA wait with its work. P292. **A unit the reader guessed and a size it did not read** (2 Dec
+  2026, `unit`, `unread`) are said there too: a load written with no unit was drawn with its guessed unit and nothing beside
+  it, and a roll whose work held one came ticked. P293.
 - **The work written into a roll** (28 Nov 2026; `mcRollWork`) is read as Production reads a pasted roll, said on the roll's row
   (*Work: N loads, saved with the roll*) and saved with it; a load with a question leaves the work to its review, the roll saved, said
   once on the done screen (`data-mc-work-left`). It had never been saved from here. **A pickling time sent alone** ("Pickling time

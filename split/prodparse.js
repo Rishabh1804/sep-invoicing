@@ -69,11 +69,12 @@ function prodKind(text) {
   // "BERRAL OUT TIME 8:50 AM …" / "IN TIME 9:05 AM".
   if (relayIsLineDay(t)) return 'production';
   if (/p\w{0,2}[ckx]{1,2}l\w*[ \t]*t\w*me|in[ \t]*c?o?ming[ \t]*ma|i+n?x?o?coming|incoming[ \t]*time/i.test(t) && !PROD_CHEM_IN_RE.test(head)) return 'pickling';
-  // "7:20 AM NOVA RING PICKLING 52×64(20×5)=180 NOS" (2 Dec 2026): the clock first and no TIME written is a pickling time too.
-  if (/\d\s*(?:nos|no|pcs|kgs?)\b/i.test(t) && !PROD_CHEM_IN_RE.test(head) && t.split('\n').some(function(l) { return !!prodClockFirst(l); })) return 'pickling';
   if (PROD_LIST_HEAD_RE.test(head) || /^\s*b[ae]r+[ae]*l+\.?\s*production/im.test(t)) return 'production';
   // Before power: a slot log may carry a power cut among its slots, and read as power alone its slots were lost.
   if (prodIsRunLog(t)) return 'runs';
+  // "7:20 AM NOVA RING PICKLING 52×64(20×5)=180 NOS" (2 Dec 2026): the clock first and no TIME written is a pickling time too,
+  // where a count stands after the word or on the line under it. A slot log that holds such a line stays a slot log.
+  if (!PROD_CHEM_IN_RE.test(head) && prodClockFirstLoads(t)) return 'pickling';
   if (/p[ao]w[ae]r\s*(cut|cat|cute|in|out|no)|pawar\s*cut|single\s*ph[ae]se/i.test(t)) return 'power';
   if (/^\s*-*\s*(production|work)\s*-*\s*$/im.test(t)) return 'production';
   // "KESTREL / BOLT--800 NOS / FOR BARREL" (27 Nov 2026): loads and the line they go to with no pickling time written is the
@@ -227,12 +228,18 @@ function prodReadItem(line, idx) {
     out.qtySrc = nums.length > 1 ? 'working' : 'written';
     out.unit = t.unit;
     if (toks[1]) { out.qty2 = parseFloat(toks[1].num); out.unit2 = toks[1].unit; }
+    // "52×64(20×5)=120 NOS 44×61(25×5)=90 VAT A 2" (2 Dec 2026): a size written after the load's count, which no cut took as a
+    // load of its own, is said. It had been dropped with nothing said.
+    var after = s.slice((toks[1] || t).end);
+    if (/\d{2,3}\s*X\s*\d{2,3}/i.test(after)) out.unread = after.replace(/^[\s,;.\-=]+/, '').trim();
   } else {
     // "47×53=20×5=90 VAT A 1": the line written after a figure with no unit is not the figure's (parsePickling takes it as the line).
     var tail = /^(.*?[A-Za-z0-9)\]])\s*(?:-+|_{2,}|=)\s*(\d+(?:\.\d+)?)\s*$/.exec(s.replace(PROD_LINE_END_RE, ''));
     // "44×61(25×5)=90" reaches here as "44X61(25X5) 90" (the "=" after a gauge's bracket is taken out above): a bare figure
     // after the bracket is the count (2 Dec 2026). It had been left in the part, and the load had no figure.
-    if (!tail) tail = /^(.*\d\s*X\s*\d[^()]*\([^()]*\))\s+(\d+(?:\.\d+)?)\s*$/i.exec(s.replace(PROD_LINE_END_RE, ''));
+    // Only one size and its gauge ("(25X5)", figures and an X): with two loads on the line the first count would go into the part,
+    // and a bracket of words ("(REWORK) 2") or a figure after no gauge is no count.
+    if (!tail) tail = /^([^()]*\d\s*X\s*\d[^()]*\(\s*\d+\s*X\s*\d+\s*\))\s*(\d+(?:\.\d+)?)[\s.,]*$/i.exec(s.replace(PROD_LINE_END_RE, ''));
     // No unit written: a figure with decimals is weighed ("188CD-45.240"), a whole one counted. Said on the review.
     if (tail) { partText = tail[1]; out.qty = parseFloat(tail[2]); out.qtySrc = 'written'; out.unit = /\.\d/.test(tail[2]) ? 'KG' : 'NOS'; out.unitGuess = true; }
     else if (/\.{3,}\s*$/.test(s)) { partText = s.replace(/\.{3,}\s*$/, ''); out.dots = true; }
@@ -278,17 +285,22 @@ function prodPartBase(part) {
 }
 
 /* ---------- The pickling hand's message ---------- */
-function prodIsTimeLine(s) { return /p\w{0,2}[ckx]{1,2}l\w*[ \t]*t\w*me/i.test(s) || !!prodClockFirst(s); }
+function prodIsTimeLine(s) { return /p\w{0,2}[ckx]{1,2}l\w*[ \t]*t\w*me/i.test(s); }
 /* "7:20 AM NOVA RING PICKLING 52×64(20×5)=180 NOS 8:10 AM 48×57(20×5)=90 NOS" (the supervisor, 2 Dec 2026): the clock written
-   first, then the client and the word PICKLING with no TIME, then the loads; a second clock among the loads is the time of the
-   loads after it. Returned as the lines the pickling reader already knows, "PICKLING TIME NOVA RING 7:20 AM …" and "PICKLING
-   TIME 8:10 AM …", or null where the line is not of this shape. It had been no time line at all: its loads were listed nowhere
-   or under whatever stood above them. */
-var PROD_CLOCK_SRC = '\\d{1,2}\\s*[:.]\\s*\\d{2}\\s*(?:[ap]\\.?\\s?m\\.?)?|\\d{1,2}\\s*[ap]\\.?\\s?m\\.?';
+   first, then the client (or none) and the word PICKLING with no TIME, then the loads; a second clock among the loads is the time
+   of the loads after it. Returned as the lines the pickling reader already knows, "PICKLING TIME NOVA RING 7:20 AM …" and
+   "PICKLING TIME 8:10 AM …" ("RE PICKLING" as "RE PICKLING TIME …"), or null where the line is not of this shape. It had been no time line at all: its loads were listed
+   nowhere or under whatever stood above them. A clock here has its colon or its AM or PM ("12.50 KG" is a weight, never 12:50),
+   the AM or PM is the clock's and never the client's name, and a figure with its unit after it is no clock. Only a line's start is
+   read so: prodLoadCuts and a roll's work never cut at such a tail. */
+var PROD_CLOCK_SRC = '\\d{1,2}\\s*:\\s*\\d{2}\\s*(?:[ap]\\.?\\s?m\\b\\.?)?|\\d{1,2}(?:\\s*\\.\\s*\\d{2})?\\s*[ap]\\.?\\s?m\\b\\.?';
+var PROD_CLOCK_FIRST_RE = new RegExp('^[\\s\\-*]*(' + PROD_CLOCK_SRC + ')\\s+(?:((?![ap]\\.?\\s?m\\b)[A-Za-z][A-Za-z .&]*?)\\s+)?(re[-\\s]*)?p\\w{0,2}[ckx]{1,2}l\\w*\\b(?![ \\t]*t\\w*me)\\s*(.*)$', 'i');
 function prodClockFirst(line) {
-  var m = new RegExp('^[\\s\\-*]*(' + PROD_CLOCK_SRC + ')\\s+([A-Za-z][A-Za-z .&]*?)\\s*\\bp\\w{0,2}[ckx]{1,2}l\\w*\\b(?![ \\t]*t\\w*me)\\s*(.*)$', 'i').exec(String(line || ''));
+  var m = PROD_CLOCK_FIRST_RE.exec(String(line || ''));
   if (!m) return null;
-  var out = [], rest = m[3], cut = new RegExp('(\\d\\s*(?:nos|no|pcs|pc|kgs?)\\b\\.?)\\s+(' + PROD_CLOCK_SRC + ')(?=\\s+\\S)', 'i'), head = 'PICKLING TIME ' + m[2].trim() + ' ' + m[1].trim() + ' ';
+  // "… 180 NOS VAT A 1 8:10 AM …": the line written after a count stays with that count's load.
+  var out = [], rest = m[4], cut = new RegExp('(\\d\\s*(?:nos|no|pcs|pc|kgs?)\\b\\.?(?:[\\s,(–-]*' + PROD_LINE_TOKEN + '\\)?)?)\\s+(' + PROD_CLOCK_SRC + ')(?!\\s*(?:nos|no|pcs|pc|kgs?)\\b)(?=\\s+\\S)', 'i'),
+    head = (m[3] ? 'RE ' : '') + 'PICKLING TIME ' + (m[2] ? m[2].trim() + ' ' : '') + m[1].trim() + ' ';
   for (var c = cut.exec(rest); c; c = cut.exec(rest)) {
     out.push(head + rest.slice(0, c.index + c[1].length));
     head = 'PICKLING TIME ' + c[2].trim() + ' ';
@@ -296,6 +308,17 @@ function prodClockFirst(line) {
   }
   out.push(head + rest);
   return out;
+}
+/* A pickling time in either form: the barrel's part of a message ends at one. */
+function prodIsTimeHead(s) { return prodIsTimeLine(s) || !!prodClockFirst(s); }
+/* Whether a message holds a clock-first pickling line with a count after its word or on the line under it, no chemical on it. */
+function prodClockFirstLoads(text) {
+  var ls = String(text || '').split('\n'), fig = /\d\s*(?:nos|no|pcs|pc|kgs?)\b/i;
+  return ls.some(function(l, i) {
+    var m = PROD_CLOCK_FIRST_RE.exec(l);
+    if (!m || PROD_CHEM_IN_RE.test(l)) return false;
+    return fig.test(m[4]) || (!m[4].trim() && ls[i + 1] != null && fig.test(ls[i + 1]) && !PROD_CHEM_IN_RE.test(ls[i + 1]));
+  });
 }
 function prodIsIncomingLine(s) { return /in\s*c?o?m\w*\s*(ma\w*\s*)?(t\w*me|rime)|i+n?x?o?coming|incoming\s*time|evening\s*incoming/i.test(s) && !PROD_CHEM_IN_RE.test(s); }
 function prodIsPowerLine(s) { return /p[ao]w[ae]r|pawar|single\s*ph[ae]se/i.test(s) && /cut|cat|in\b|out|no\s*in|ph[ae]se/i.test(s); }
@@ -337,6 +360,7 @@ function prodPickSegments(text) {
 }
 /* A line of several loads cut after each load's figure, where another load or a pickling time follows (the pickling hand's lines
    and a roll's work, 26–28 Nov 2026). One load, or a line that is not one, is returned whole. */
+var PROD_BARE_LOAD_RE = /^\s*[,;&+\/]*\s*\d{2,3}(?:\s*\+\s*\d{1,2})?\s*[xX×]\s*\d{2,3}(?:\s*[xX×]\s*\d{1,3})?\s*(?:=?\s*\(\s*\d+\s*[xX×]\s*\d+\s*\)\s*(?:=|-{1,3})?|=\s*\d{2}\s*[xX×]\s*\d{1,2}\s*=|=|-{1,3})\s*\d+(?:\.\d+)?[\s.,]*$/;
 function prodLoadCuts(line) {
   var cuts = [], m;
   PROD_FIG_UNIT_RE.lastIndex = 0;
@@ -345,7 +369,9 @@ function prodLoadCuts(line) {
     if (!rest.trim() || /^\s*[-–=,(+\/&]*\s*\d+(?:\.\d+)?\s*(?:nos|no|pcs|pc|kgs?|k)\b/i.test(rest)) continue;
     // "… 48×57(20×5)=120 NOS 44×61(25×5)=90" (2 Dec 2026): a size and its count with no unit, the last thing on the line, is a
     // load of its own, its unit said as guessed. It had been dropped with nothing said.
-    var bare = /^\s*[,;&+\/]*\s*\d{2,3}(?:\s*\+\s*\d{1,2})?\s*[xX×]\s*\d{2,3}(?:\s*[xX×]\s*\d{1,3})?\s*(?:=?\s*\([^)]*\))?\s*(?:=|-{1,3})\s*\d+(?:\.\d+)?\s*$/.test(rest);
+    // Only after a load that is itself written by its size ("RING 600 NOS 290×115-4" is one load and a size with its thickness),
+    // and with its gauge (a bracket, or "=20×5=") or an "=" or a dash before the figure.
+    var bare = /\d{2,3}\s*[xX×]\s*\d{2,3}/.test(line.slice(cuts.length ? cuts[cuts.length - 1] : 0, m.index)) && PROD_BARE_LOAD_RE.test(rest);
     if (!bare && !/\d\s*(?:nos|no|pcs|pc|kgs?)\b/i.test(rest) && !prodIsTimeLine(rest)) continue;
     // "RING 180 NOS VAT A2 HOOK 40 NOS": the line after a figure is that load's, and the cut falls after it.
     var tl = rest.match(new RegExp('^[\\s,(–-]*(' + PROD_LINE_TOKEN + ')\\)?[\\s.,]*(?=\\S)', 'i'));
@@ -468,7 +494,8 @@ function parsePickling(msg, ctx) {
       // a load before the time is one of its loads, its figure the one after the clock (26 Nov 2026).
       var headGroup = null, headIt = null, midFamily = null, pushedAt = false;
       var mkGroup = function(r) { return { client: r.client, clientId: r.clientId, clientName: r.clientName, how: r.clientHow }; };
-      if (!tLine && mode !== 'arrived' && /[A-Za-z]/.test(tHead)) {
+      // "… 44×61(25×5)=90 PICKLING TIME 7:20 AM": a load written by its size alone, with no unit, before the time is one of its loads too.
+      if (!tLine && mode !== 'arrived' && (/[A-Za-z]/.test(tHead) || PROD_BARE_LOAD_RE.test(tHead))) {
         var hi = prodReadItem(tHead.replace(/[\s:*-]+$/, ''), ctx.clients);
         if (hi.clientId != null && !hi.part && hi.qty == null) headGroup = mkGroup(hi);
         else if (hi.part && /\d/.test(tHead)) headIt = hi;
@@ -545,10 +572,18 @@ function parsePickling(msg, ctx) {
       }
       if (tIt && tIt.qty != null) {
         if (midFamily && /^\d/.test(tIt.part)) tIt.part = midFamily + ' ' + tIt.part;
+        // "PICKLING TIME KESTREL T PIN 7:20 AM 230 NOS": a figure alone after the clock is the family's own load.
+        else if (midFamily && !tIt.part) tIt.part = midFamily;
         if (tIt.clientId != null) group = mkGroup(tIt);
-        pendingParts.push(prodItemRecord(tIt, tIt.clientId != null ? null : openFor(tIt), raw, n, date, noDate)); pushedAt = true; groupUsed = true;
+        var tRec = prodItemRecord(tIt, tIt.clientId != null ? null : openFor(tIt), raw, n, date, noDate);
+        // "PICKLING TIME 7:20 AM … 180 NOS VAT A 1": the line written after the figure of the time's own load is where it is going.
+        var tem = tTail.match(PROD_LINE_END_RE), tel = tem && /\d\s*(nos|no|pcs|pc|kgs?|k)\b|\d\s*$/i.test(tTail.slice(0, tem.index)) ? prodLineOfToken(tem[1]) : null;
+        if (tel) tRec.dest = tel;
+        pendingParts.push(tRec); pushedAt = true; groupUsed = true;
       }
       if (mode === 'arrived') {
+        // A load written on that time's own line is not one of the block's: it is said, never dropped unseen (2 Dec 2026).
+        if (/\d\s*(?:nos|no|pcs|pc|kgs?)\b/i.test(tTail)) notes.push({ n: n, raw: raw, text: 'A load written on the pickling time’s own line under an incoming block is not read: add it by hand' });
         // "Incoming … / parts / And Pickling Time 9:00" — the same material arrived and went in.
         var arrived = pendingParts.map(function(it) { return Object.assign({}, it, { issues: it.issues.slice() }); });
         pendingParts.forEach(function(it) { it.rework = it.rework || re; });
@@ -706,6 +741,7 @@ function prodItemRecord(it, group, raw, n, date, noDate) {
   if (it.gaugeSlip && it.gauge === it.gaugeSlipTo) rec.issues.push({ tone: 'amber', code: 'gaugeplus', text: 'The gauge is written ' + it.gaugeSlip + ': read as ' + it.gauge.replace('X', '×') + '.' });
   if (it.gaugeLeft && !it.gauge) rec.issues.push({ tone: 'amber', code: 'gaugeleft', text: '"' + it.gaugeLeft + '" is not read as a gauge. If it is the part’s gauge, correct the part to ' + it.gaugeLeftAs + '.' });
   if (it.qty != null && (!it.unit || it.unitGuess)) rec.issues.push({ tone: 'amber', code: 'unit', text: 'No unit written: ' + it.qty + ' read as ' + (it.unit === 'KG' ? 'kg' : 'pieces') + '.' });
+  if (it.unread) rec.issues.push({ tone: 'amber', code: 'unread', text: 'Written after the count and not read: "' + it.unread + '". If it is a load, add it by hand.' });
   // "KILO RING 915 NOS 2640 NOS" (2 Dec 2026): a second figure in the same unit is no weight beside a count. Only the first is
   // counted, so it is said; it had been kept beside the first and counted nowhere, with nothing said.
   if (it.qty != null && it.qty2 != null && it.unit && it.unit2 === it.unit) rec.issues.push({ tone: 'amber', code: 'twocounts', text: 'Two figures in the same unit on one load (' + it.qty + ' and ' + it.qty2 + ' ' + it.unit + '): only the first is counted. If the second is a load of its own, add it.' });
@@ -1029,13 +1065,15 @@ function prodVatHead(line) {
   return l === 'vat-a1' || l === 'vat-a2' ? l : null;
 }
 function prodBarrelSections(text) {
-  var lines = String(text || '').split('\n'), inBarrel = false, pick = [], barrel = [];
+  var lines = String(text || '').split('\n'), inBarrel = false, seen = false, pick = [], barrel = [];
   lines.forEach(function(l) {
-    if (PROD_BARREL_HEAD_RE.test(l)) inBarrel = true;
-    else if (inBarrel && (prodIsTimeLine(l) || prodVatHead(l))) inBarrel = false;
+    if (PROD_BARREL_HEAD_RE.test(l)) inBarrel = seen = true;
+    else if (inBarrel && (prodIsTimeHead(l) || prodVatHead(l))) inBarrel = false;
+    // An out or in time after a vat's part is the barrel's again ("--OUT TIME 9:35 AM--" under the vats): it had been a load with no figure.
+    else if (!inBarrel && seen && /^[\s\-–—_=*.]*(?:out|in)\s*-*\s*time\b/i.test(l)) inBarrel = true;
     pick.push(inBarrel ? '' : l); barrel.push(inBarrel ? l : '');
   });
-  if (!pick.some(prodIsTimeLine)) return { pick: '', barrel: String(text || '') };
+  if (!pick.some(prodIsTimeHead)) return { pick: '', barrel: String(text || '') };
   return { pick: pick.join('\n'), barrel: barrel.join('\n') };
 }
 function parseProductionList(msg, ctx) {
@@ -1191,6 +1229,13 @@ function parseVatOpening(msg, ctx, opts) {
       push(it, raw, n, own || start);
     });
     if (tail && /\d/.test(tail) && bareCountNext(i)) carry = { text: tail, raw: raw, n: n, at: own || start, on: { line: line, group: group } };
+    // "… 52×64(20×5)=120 NOS 44×61(25×5)=90" (2 Dec 2026): the last load, written with no unit, is a load, its unit said as guessed;
+    // any other figure after the last count is said. Both had been dropped with nothing said.
+    else if (tail && chunks.length && /\d{2,3}\s*X\s*\d{2,3}/i.test(chunks[chunks.length - 1]) && PROD_BARE_LOAD_RE.test(tail) && prodReadItem(tail, ctx.clients).qty != null) {
+      var bi = prodReadItem(tail, ctx.clients);
+      if (family && /^\d/.test(bi.part || '')) bi.part = family + ' ' + bi.part;
+      push(bi, raw, n, own || start);
+    } else if (tail && /\d/.test(tail)) notes.push({ n: n, raw: raw, text: 'Written after the last count and not read: "' + tail + '". If it is a load, add it by hand' });
   });
   if (noDate) items.forEach(function(it) { if (it.kind !== 'downtime') it.issues.push({ tone: 'amber', code: 'nodate', text: 'No date on the message: read as ' + date + '.' }); });
   prodPowerEnd(power, date, items);

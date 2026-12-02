@@ -91,19 +91,27 @@ test.describe('P293: the barrel’s out and in, then each vat under its heading'
     // "12.50 KG" after a count is that load's weight, never 12:50: the load after it keeps the line's time.
     let m = await rd(['---VAT A 1---', '9:50 AM NOVA RING PICKLING 52×64(20×5)=180 NOS 12.50 KG 48×57(20×5)=90 NOS']);
     expect(m.items.map((i: any[]) => [i[1], i[3], i[5], i[7]])).toEqual([['09:50', 'vat-a1', 'RING 52X64(20X5)', 180], ['09:50', 'vat-a1', 'RING 48X57(20X5)', 90]]);
-    // No client written: the PM is the clock's. It had been taken as the client's name, and 12:30 PM read as half past midnight.
-    expect(await ev(page, `prodClockFirst('12:30 PM PICKLING 52×64(20×5)=180 NOS')`)).toEqual(['PICKLING TIME 12:30 PM 52×64(20×5)=180 NOS']);
-    m = await rd(['---VAT A 1---', '12:30 PM PICKLING 52×64(20×5)=180 NOS']);
-    expect(m.items.map((i: any[]) => [i[1], i[3], i[7]])).toEqual([['12:30', 'vat-a1', 180]]);
+    // No client written: the PM is the clock's. It had been taken as the client's name, and 12:15 PM read as half past midnight.
+    expect(await ev(page, `prodClockFirst('12:15 PM PICKLING 52×64(20×5)=180 NOS')`)).toEqual(['PICKLING TIME 12:15 PM 52×64(20×5)=180 NOS']);
+    m = await rd(['---VAT A 1---', '12:15 PM PICKLING 52×64(20×5)=180 NOS']);
+    expect(m.items.map((i: any[]) => [i[1], i[3], i[7]])).toEqual([['12:15', 'vat-a1', 180]]);
     expect(await ev(page, `prodClockFirst('9:50 AM NOVA RING RE-PICKLING 52×64(20×5)=180 NOS')`)).toEqual(['RE PICKLING TIME NOVA RING 9:50 AM 52×64(20×5)=180 NOS']);
+    // "RE PICKLING" with no client before it: RE is the rework's, never the client's name. The load is rework.
+    expect(await ev(page, `prodClockFirst('9:50 AM RE PICKLING 52×64(20×5)=180 NOS')`)).toEqual(['RE PICKLING TIME 9:50 AM 52×64(20×5)=180 NOS']);
+    expect(await ev(page, `parseProdPaste(${JSON.stringify(head + '---VAT A 1---\n9:50 AM RE PICKLING 52×64(20×5)=180 NOS')}, prodCtx())[0].read.items.map(function(i) { return [i.qty, !!i.rework]; })`)).toEqual([[180, true]]);
+    // A second clock after a count with no unit, or after a comma: the cut still falls before it.
+    m = await rd(['---VAT A 1---', '9:50 AM NOVA RING PICKLING 52×64(20×5)=180 11:40 AM 48×57(20×5)=90 NOS']);
+    expect(m.items.map((i: any[]) => [i[1], i[5], i[7], i[10]])).toEqual([['09:50', 'RING 52X64(20X5)', 180, 'unit'], ['11:40', '48X57(20X5)', 90, '']]);
+    m = await rd(['---VAT A 1---', '9:50 AM NOVA RING PICKLING 52×64(20×5)=180 NOS, 11:40 AM 48×57(20×5)=90 NOS']);
+    expect(m.items.map((i: any[]) => [i[1], i[5], i[7]])).toEqual([['09:50', 'RING 52X64(20X5)', 180], ['11:40', '48X57(20X5)', 90]]);
     // A vat written after a count, before the second clock, is that count's; the second clock's load keeps its own.
     m = await rd(['9:50 AM NOVA RING PICKLING 52×64(20×5)=180 NOS VAT A 1 11:40 AM 48×57(20×5)=90 NOS VAT 2']);
     expect(m.items.map((i: any[]) => [i[1], i[3], i[5], i[7]])).toEqual([['09:50', 'vat-a1', 'RING 52X64(20X5)', 180], ['11:40', 'vat-a2', '48X57(20X5)', 90]]);
     // A figure alone after the word: the family written before it is its part (the known form the same).
-    m = await rd(['---VAT 2---', '9:50 AM KESTREL T PIN PICKLING 230 NOS']);
-    expect(m.items.map((i: any[]) => [i[1], i[3], i[4], i[5], i[7]])).toEqual([['09:50', 'vat-a2', 13, 'T PIN', 230]]);
-    m = await rd(['---VAT 2---', 'PICKLING TIME KESTREL T PIN 9:50 AM 230 NOS']);
-    expect(m.items.map((i: any[]) => [i[4], i[5], i[7]])).toEqual([[13, 'T PIN', 230]]);
+    m = await rd(['---VAT 2---', '9:50 AM KESTREL T PIN PICKLING 245 NOS']);
+    expect(m.items.map((i: any[]) => [i[1], i[3], i[4], i[5], i[7]])).toEqual([['09:50', 'vat-a2', 13, 'T PIN', 245]]);
+    m = await rd(['---VAT 2---', 'PICKLING TIME KESTREL T PIN 9:50 AM 245 NOS']);
+    expect(m.items.map((i: any[]) => [i[4], i[5], i[7]])).toEqual([[13, 'T PIN', 245]]);
   });
 
   test('what the chain found, in how a message is sorted and cut: a roll stays a roll, a slot log a slot log; a roll’s work is not cut at a clock; the barrel’s out after a vat', async ({ page }) => {
@@ -147,6 +155,11 @@ test.describe('P293: the barrel’s out and in, then each vat under its heading'
     // Under an incoming block, a load on the pickling time's own line is said.
     m = await rd(['INCOMING MATERIAL TIME 6:30 AM', 'NOVA CLAMPS', 'RING 300 NOS', '9:50 AM NOVA RING PICKLING 52×64(20×5)=180 NOS']);
     expect(m.notes).toEqual(['4: A load written on the pickling time’s own line under an incoming block is not read: add it by hand']);
+    // A load before the time on its line whose figure stands after the clock: the unit is written, and the size keeps its thickness.
+    expect(rows(await rd(['NOVA CLAMPS', '290×115-4 PICKLING TIME 9:50 AM 400 NOS']))).toEqual([['290X115-4', 400, '']]);
+    // The barrel's reader takes the words after a client's count as the part: read, so never said as not read.
+    m = await rd(['BERRAL OUT TIME 8:15 AM KESTREL 26 KG LATCH M19X55']);
+    expect(rows(m)).toEqual([['LATCH M19X55', 26, '']]);
     // On Messages: the guess is said on the row, and a roll whose work holds one waits for its tick.
     const say = 'No unit written: 150 read as pieces.';
     const defs = await ev(page, `(function(){ mcConf = function() { return 0.95; };
@@ -156,7 +169,8 @@ test.describe('P293: the barrel’s out and in, then each vat under its heading'
       var b = mcRead({ id: 'x', text: rec.text.replace('=150', '=150 NOS'), sentOn: rec.sentOn, sentAt: rec.sentAt, sentBy: rec.sentBy, kind: rec.kind });
       msgIngest(relaySplit(${JSON.stringify(head + MSG.join('\n'))}), 'paste');
       var p = mcRead(msgStore().filter(function(m) { return /BERRAL OUT TIME/.test(m.text); })[0]);
-      return [[a.work, a.ambers, a.def], [b.work, b.ambers, b.def], p.ambers]; })()`);
-    expect(defs).toEqual([[2, [say], false], [2, [], true], [say]]);
+      var u = mcRead({ id: 'y', text: rec.text.replace(/NOVA CLAMPS RING.*$/, 'NOVA CLAMPS RING 600 NOS 290×115-4'), sentOn: rec.sentOn, sentAt: rec.sentAt, sentBy: rec.sentBy, kind: rec.kind });
+      return [[a.work, a.ambers, a.def], [b.work, b.ambers, b.def], p.ambers, [u.work, u.ambers, u.def]]; })()`);
+    expect(defs).toEqual([[2, [say], false], [2, [], true], [say], [1, ['Written after the count and not read: "290X115-4". If it is a load, add it by hand.'], false]]);
   });
 });

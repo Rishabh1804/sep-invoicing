@@ -291,15 +291,17 @@ function prodIsTimeLine(s) { return /p\w{0,2}[ckx]{1,2}l\w*[ \t]*t\w*me/i.test(s
    of the loads after it. Returned as the lines the pickling reader already knows, "PICKLING TIME NOVA RING 7:20 AM …" and
    "PICKLING TIME 8:10 AM …" ("RE PICKLING" as "RE PICKLING TIME …"), or null where the line is not of this shape. It had been no time line at all: its loads were listed
    nowhere or under whatever stood above them. A clock here has its colon or its AM or PM ("12.50 KG" is a weight, never 12:50),
-   the AM or PM is the clock's and never the client's name, and a figure with its unit after it is no clock. Only a line's start is
+   the AM or PM is the clock's and never the client's name (nor is RE), and a figure with its unit after it is no clock. Only a line's start is
    read so: prodLoadCuts and a roll's work never cut at such a tail. */
 var PROD_CLOCK_SRC = '\\d{1,2}\\s*:\\s*\\d{2}\\s*(?:[ap]\\.?\\s?m\\b\\.?)?|\\d{1,2}(?:\\s*\\.\\s*\\d{2})?\\s*[ap]\\.?\\s?m\\b\\.?';
-var PROD_CLOCK_FIRST_RE = new RegExp('^[\\s\\-*]*(' + PROD_CLOCK_SRC + ')\\s+(?:((?![ap]\\.?\\s?m\\b)[A-Za-z][A-Za-z .&]*?)\\s+)?(re[-\\s]*)?p\\w{0,2}[ckx]{1,2}l\\w*\\b(?![ \\t]*t\\w*me)\\s*(.*)$', 'i');
+var PROD_CLOCK_FIRST_RE = new RegExp('^[\\s\\-*]*(' + PROD_CLOCK_SRC + ')\\s+(?:((?!(?:[ap]\\.?\\s?m|re)\\b)[A-Za-z][A-Za-z .&]*?)\\s+)?(re[-\\s]*)?p\\w{0,2}[ckx]{1,2}l\\w*\\b(?![ \\t]*t\\w*me)\\s*(.*)$', 'i');
 function prodClockFirst(line) {
   var m = PROD_CLOCK_FIRST_RE.exec(String(line || ''));
   if (!m) return null;
   // "… 180 NOS VAT A 1 8:10 AM …": the line written after a count stays with that count's load.
-  var out = [], rest = m[4], cut = new RegExp('(\\d\\s*(?:nos|no|pcs|pc|kgs?)\\b\\.?(?:[\\s,(–-]*' + PROD_LINE_TOKEN + '\\)?)?)\\s+(' + PROD_CLOCK_SRC + ')(?!\\s*(?:nos|no|pcs|pc|kgs?)\\b)(?=\\s+\\S)', 'i'),
+  // "…=180 11:40 AM …", "… 180 NOS, 11:40 AM …": so does a count written with no unit after "=" or a gauge's bracket, and a comma
+  // or a dash before the clock is no part of the next load.
+  var out = [], rest = m[4], cut = new RegExp('(\\d\\s*(?:nos|no|pcs|pc|kgs?)\\b\\.?(?:[\\s,(–-]*' + PROD_LINE_TOKEN + '\\)?)?|[=)]\\s*\\d+(?:\\.\\d+)?)[\\s,;–-]+(' + PROD_CLOCK_SRC + ')(?!\\s*(?:nos|no|pcs|pc|kgs?)\\b)(?=\\s+\\S)', 'i'),
     head = (m[3] ? 'RE ' : '') + 'PICKLING TIME ' + (m[2] ? m[2].trim() + ' ' : '') + m[1].trim() + ' ';
   for (var c = cut.exec(rest); c; c = cut.exec(rest)) {
     out.push(head + rest.slice(0, c.index + c[1].length));
@@ -565,14 +567,19 @@ function parsePickling(msg, ctx) {
         return own != null && String(own) !== String(group.clientId) ? null : group;
       };
       if (headIt) {
-        if (tIt && tIt.qty != null && !tIt.part) { headIt.qty = tIt.qty; headIt.unit = tIt.unit; headIt.qtySrc = tIt.qtySrc; tIt = null; }
+        if (tIt && tIt.qty != null && !tIt.part) {
+          // "290×115-4 PICKLING TIME 9:50 AM 400 NOS": the figure is the one after the clock, so what was read before the time as a
+          // count with no unit is the part's own ("-4"), and no unit is guessed.
+          if (headIt.unitGuess) { var hWhole = prodReadItem(tHead.replace(/[\s:*-]+$/, '') + ' 1 NOS', ctx.clients); headIt.part = hWhole.part; headIt.gauge = hWhole.gauge; }
+          headIt.qty = tIt.qty; headIt.unit = tIt.unit; headIt.qtySrc = tIt.qtySrc; headIt.unitGuess = tIt.unitGuess; tIt = null;
+        }
         var hRec = prodItemRecord(headIt, headIt.clientId != null ? null : openFor(headIt), raw, n, date, noDate);
         if (blockDest) hRec.dest = blockDest;
         pendingParts.push(hRec); pushedAt = true;
       }
       if (tIt && tIt.qty != null) {
         if (midFamily && /^\d/.test(tIt.part)) tIt.part = midFamily + ' ' + tIt.part;
-        // "PICKLING TIME KESTREL T PIN 7:20 AM 230 NOS": a figure alone after the clock is the family's own load.
+        // "PICKLING TIME KESTREL T PIN 7:20 AM 245 NOS": a figure alone after the clock is the family's own load.
         else if (midFamily && !tIt.part) tIt.part = midFamily;
         if (tIt.clientId != null) group = mkGroup(tIt);
         var tRec = prodItemRecord(tIt, tIt.clientId != null ? null : openFor(tIt), raw, n, date, noDate);
@@ -1025,7 +1032,7 @@ function parseBarrelBatches(msg, ctx, lines, opts) {
           // (not a line, a rework or a barrel word).
           if (!it.part && it.clientId != null && it.qty != null) {
             var aq = /\d+(?:\.\d+)?\s*(?:nos|no|pcs|kgs?)\b\.?\s*(.*)$/i.exec(c), w = aq ? aq[1].replace(PROD_LINE_END_RE, '').replace(/\b(?:re[-\s]*\w+|done|b[ae]r+[ae]*l+s?)\b/gi, '').replace(/\s+/g, ' ').trim() : '';
-            if (/^[A-Za-z]/.test(w) && !prodMatchClient(w, ctx.clients)) { it.part = w; it.gauge = it.gauge || lineGauge(w); }
+            if (/^[A-Za-z]/.test(w) && !prodMatchClient(w, ctx.clients)) { it.part = w; it.gauge = it.gauge || lineGauge(w); delete it.unread; }
           }
           recs.push(record(it, raw, n));
         });

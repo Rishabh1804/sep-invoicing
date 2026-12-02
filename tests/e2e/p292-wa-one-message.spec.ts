@@ -179,6 +179,12 @@ test.describe('P292: the vats’ pickling and the barrel’s out and in, in one 
     // On a new line too: the client on its own line over the new line's time is kept, and the loads under it carry it, said.
     expect(await short(['VAT A 2 PICKLING TIME 7:20 AM', 'ORBIT FORGE QX1-213 NOS', 'LYRA', 'VAT A 1 PICKLING TIME 7:40 AM QX7-45 NOS', 'QX8-50 NOS']))
       .toEqual([['vat-a2', 14, 'QX1', 213, ''], ['vat-a1', 12, 'QX7', 45, ''], ['vat-a1', 12, 'QX8', 50, 'carried']]);
+    // A client written with a time whose own load stood on that line has had a load read under it: the next vat's time starts
+    // afresh (its loads are asked), and with no vat written a size the book has from another client is that client's, said.
+    expect(await short(['VAT A 2 PICKLING TIME ORBIT FORGE 7:20 AM QX1-213 NOS', 'VAT A 1 PICKLING TIME 7:40 AM QX7-45 NOS', 'QX8-50 NOS']))
+      .toEqual([['vat-a2', 14, 'QX1', 213, ''], ['vat-a1', null, 'QX7', 45, 'client'], ['vat-a1', null, 'QX8', 50, 'client']]);
+    expect(await short(['ORBIT FORGE PICKLING TIME 7:20 AM QX1-213 NOS', 'PICKLING TIME 7:40 AM 52×64(20×5)=180 NOS']))
+      .toEqual([[null, 14, 'QX1', 213, ''], [null, 11, '52X64(20X5)', 180, 'readas']]);
     // Only a client left open by a load above is checked: with no line written, a size the book has from another is that one's, said.
     expect(await short(['PICKLING TIME 7:20 AM', 'ORBIT FORGE QX1-213 NOS', 'PICKLING TIME 7:40 AM 52×64(20×5)=180 NOS']))
       .toEqual([[null, 14, 'QX1', 213, ''], [null, 11, '52X64(20X5)', 180, 'readas']]);

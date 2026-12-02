@@ -534,7 +534,10 @@ function parsePickling(msg, ctx) {
         flush('pickled', t);
       }
       var headClient = headIt && headIt.clientId != null ? mkGroup(headIt) : null;
-      lastGroup = headClient || group || lastGroup; group = null; carriedGroup = false; family = null; reworkOn = false; groupUsed = false;
+      lastGroup = headClient || group || lastGroup; group = null; carriedGroup = false; family = null; reworkOn = false;
+      // The client written with this time heads the loads under it; where its own load stood on the time's line, a load has been
+      // read under it, so it is not "written with no load since" when the next line's time comes.
+      groupUsed = pushedAt;
       if (!above && t && t.min != null) { headT = t; group = headGroup; family = midFamily; }
       else { headT = null; headNote = null; blockDest = null; }
       afterTime = true;

@@ -69,6 +69,8 @@ function prodKind(text) {
   // "BERRAL OUT TIME 8:50 AM …" / "IN TIME 9:05 AM".
   if (relayIsLineDay(t)) return 'production';
   if (/p\w{0,2}[ckx]{1,2}l\w*[ \t]*t\w*me|in[ \t]*c?o?ming[ \t]*ma|i+n?x?o?coming|incoming[ \t]*time/i.test(t) && !PROD_CHEM_IN_RE.test(head)) return 'pickling';
+  // "7:20 AM NOVA RING PICKLING 52×64(20×5)=180 NOS" (2 Dec 2026): the clock first and no TIME written is a pickling time too.
+  if (/\d\s*(?:nos|no|pcs|kgs?)\b/i.test(t) && !PROD_CHEM_IN_RE.test(head) && t.split('\n').some(function(l) { return !!prodClockFirst(l); })) return 'pickling';
   if (PROD_LIST_HEAD_RE.test(head) || /^\s*b[ae]r+[ae]*l+\.?\s*production/im.test(t)) return 'production';
   // Before power: a slot log may carry a power cut among its slots, and read as power alone its slots were lost.
   if (prodIsRunLog(t)) return 'runs';
@@ -228,6 +230,9 @@ function prodReadItem(line, idx) {
   } else {
     // "47×53=20×5=90 VAT A 1": the line written after a figure with no unit is not the figure's (parsePickling takes it as the line).
     var tail = /^(.*?[A-Za-z0-9)\]])\s*(?:-+|_{2,}|=)\s*(\d+(?:\.\d+)?)\s*$/.exec(s.replace(PROD_LINE_END_RE, ''));
+    // "44×61(25×5)=90" reaches here as "44X61(25X5) 90" (the "=" after a gauge's bracket is taken out above): a bare figure
+    // after the bracket is the count (2 Dec 2026). It had been left in the part, and the load had no figure.
+    if (!tail) tail = /^(.*\d\s*X\s*\d[^()]*\([^()]*\))\s+(\d+(?:\.\d+)?)\s*$/i.exec(s.replace(PROD_LINE_END_RE, ''));
     // No unit written: a figure with decimals is weighed ("188CD-45.240"), a whole one counted. Said on the review.
     if (tail) { partText = tail[1]; out.qty = parseFloat(tail[2]); out.qtySrc = 'written'; out.unit = /\.\d/.test(tail[2]) ? 'KG' : 'NOS'; out.unitGuess = true; }
     else if (/\.{3,}\s*$/.test(s)) { partText = s.replace(/\.{3,}\s*$/, ''); out.dots = true; }
@@ -273,7 +278,25 @@ function prodPartBase(part) {
 }
 
 /* ---------- The pickling hand's message ---------- */
-function prodIsTimeLine(s) { return /p\w{0,2}[ckx]{1,2}l\w*[ \t]*t\w*me/i.test(s); }
+function prodIsTimeLine(s) { return /p\w{0,2}[ckx]{1,2}l\w*[ \t]*t\w*me/i.test(s) || !!prodClockFirst(s); }
+/* "7:20 AM NOVA RING PICKLING 52×64(20×5)=180 NOS 8:10 AM 48×57(20×5)=90 NOS" (the supervisor, 2 Dec 2026): the clock written
+   first, then the client and the word PICKLING with no TIME, then the loads; a second clock among the loads is the time of the
+   loads after it. Returned as the lines the pickling reader already knows, "PICKLING TIME NOVA RING 7:20 AM …" and "PICKLING
+   TIME 8:10 AM …", or null where the line is not of this shape. It had been no time line at all: its loads were listed nowhere
+   or under whatever stood above them. */
+var PROD_CLOCK_SRC = '\\d{1,2}\\s*[:.]\\s*\\d{2}\\s*(?:[ap]\\.?\\s?m\\.?)?|\\d{1,2}\\s*[ap]\\.?\\s?m\\.?';
+function prodClockFirst(line) {
+  var m = new RegExp('^[\\s\\-*]*(' + PROD_CLOCK_SRC + ')\\s+([A-Za-z][A-Za-z .&]*?)\\s*\\bp\\w{0,2}[ckx]{1,2}l\\w*\\b(?![ \\t]*t\\w*me)\\s*(.*)$', 'i').exec(String(line || ''));
+  if (!m) return null;
+  var out = [], rest = m[3], cut = new RegExp('(\\d\\s*(?:nos|no|pcs|pc|kgs?)\\b\\.?)\\s+(' + PROD_CLOCK_SRC + ')(?=\\s+\\S)', 'i'), head = 'PICKLING TIME ' + m[2].trim() + ' ' + m[1].trim() + ' ';
+  for (var c = cut.exec(rest); c; c = cut.exec(rest)) {
+    out.push(head + rest.slice(0, c.index + c[1].length));
+    head = 'PICKLING TIME ' + c[2].trim() + ' ';
+    rest = rest.slice(c.index + c[0].length);
+  }
+  out.push(head + rest);
+  return out;
+}
 function prodIsIncomingLine(s) { return /in\s*c?o?m\w*\s*(ma\w*\s*)?(t\w*me|rime)|i+n?x?o?coming|incoming\s*time|evening\s*incoming/i.test(s) && !PROD_CHEM_IN_RE.test(s); }
 function prodIsPowerLine(s) { return /p[ao]w[ae]r|pawar|single\s*ph[ae]se/i.test(s) && /cut|cat|in\b|out|no\s*in|ph[ae]se/i.test(s); }
 
@@ -302,6 +325,9 @@ function prodPickSegments(text) {
   var out = [];
   String(text || '').split('\n').forEach(function(raw, i) {
     var prev = out[out.length - 1];
+    // A clock written first ("7:20 AM NOVA RING PICKLING …"): the time lines it stands for, each cut into its loads.
+    var cf = prodClockFirst(raw);
+    if (cf) { cf.forEach(function(l) { prodLoadCuts(l).forEach(function(seg) { out.push({ t: seg, n: i + 1 }); }); }); return; }
     if (prev && prev.n === i && prodIsTimeLine(prev.t) && !/\d/.test(prev.t.replace(/^.*?t\w*me/i, '')) && PROD_CLOCK_ONLY_RE.test(raw)) { prev.t += ' ' + raw.trim(); return; }
     var segs = prodIsIncomingLine(raw) || prodIsPowerLine(raw) ? [raw] : prodLoadCuts(raw);
     if (segs.length < 2) { out.push({ t: raw, n: i + 1 }); return; }
@@ -317,7 +343,10 @@ function prodLoadCuts(line) {
   while ((m = PROD_FIG_UNIT_RE.exec(line))) {
     var rest = line.slice(m.index + m[0].length);
     if (!rest.trim() || /^\s*[-–=,(+\/&]*\s*\d+(?:\.\d+)?\s*(?:nos|no|pcs|pc|kgs?|k)\b/i.test(rest)) continue;
-    if (!/\d\s*(?:nos|no|pcs|pc|kgs?)\b/i.test(rest) && !prodIsTimeLine(rest)) continue;
+    // "… 48×57(20×5)=120 NOS 44×61(25×5)=90" (2 Dec 2026): a size and its count with no unit, the last thing on the line, is a
+    // load of its own, its unit said as guessed. It had been dropped with nothing said.
+    var bare = /^\s*[,;&+\/]*\s*\d{2,3}(?:\s*\+\s*\d{1,2})?\s*[xX×]\s*\d{2,3}(?:\s*[xX×]\s*\d{1,3})?\s*(?:=?\s*\([^)]*\))?\s*(?:=|-{1,3})\s*\d+(?:\.\d+)?\s*$/.test(rest);
+    if (!bare && !/\d\s*(?:nos|no|pcs|pc|kgs?)\b/i.test(rest) && !prodIsTimeLine(rest)) continue;
     // "RING 180 NOS VAT A2 HOOK 40 NOS": the line after a figure is that load's, and the cut falls after it.
     var tl = rest.match(new RegExp('^[\\s,(–-]*(' + PROD_LINE_TOKEN + ')\\)?[\\s.,]*(?=\\S)', 'i'));
     // Before a pickling time it is the time's: "… 300 NOS VAT A2 PICKLING TIME 9:05 AM".
@@ -990,14 +1019,20 @@ function parseBarrelBatches(msg, ctx, lines, opts) {
 }
 /* A message that holds the vats' pickling and the barrel's out and in (2 Dec 2026), as two texts of the same length: `pick`, the
    lines outside the barrel's part, and `barrel`, the lines from the barrel's heading (alone on its line, or leading an out or in
-   time) to a pickling time or the end. Each keeps the other's lines blank, so a line's number is the message's. `pick`
+   time) to a pickling time, a vat's heading alone on its line, or the end. Each keeps the other's lines blank, so a line's number is the message's. `pick`
    is empty where no line outside the barrel's part writes a pickling time: the message is then the barrel's alone, as before. */
 var PROD_BARREL_HEAD_RE = /^[\s\-–—_=*.]*b[ae]r+[ae]*l+\.?[\s\-–—_=*.]*(?:$|(?:out|in)\s*-*\s*time)/i;
+/* A vat's heading alone on its line ("-----VAT A 1-------", "---VAT 2---"): the end of the barrel's part, and the line of the
+   pickling loads under it (2 Dec 2026). */
+function prodVatHead(line) {
+  var m = PROD_LINE_ONLY_RE.exec(String(line || '')), l = m ? prodLineOfToken(m[1]) : null;
+  return l === 'vat-a1' || l === 'vat-a2' ? l : null;
+}
 function prodBarrelSections(text) {
   var lines = String(text || '').split('\n'), inBarrel = false, pick = [], barrel = [];
   lines.forEach(function(l) {
     if (PROD_BARREL_HEAD_RE.test(l)) inBarrel = true;
-    else if (inBarrel && prodIsTimeLine(l)) inBarrel = false;
+    else if (inBarrel && (prodIsTimeLine(l) || prodVatHead(l))) inBarrel = false;
     pick.push(inBarrel ? '' : l); barrel.push(inBarrel ? l : '');
   });
   if (!pick.some(prodIsTimeLine)) return { pick: '', barrel: String(text || '') };

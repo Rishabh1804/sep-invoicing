@@ -19,7 +19,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <!-- Appearance before first paint (§3.2): the device's theme and palette, so nothing flashes in the wrong colours. -->
 <script>(function(){try{var d=document.documentElement,t=localStorage.getItem("sep_inv_theme"),p=localStorage.getItem("sep_inv_palette");if(t==="light"||t==="dark")d.dataset.theme=t;d.dataset.palette=(p==="teal"||p==="terracotta")?p:"zinc";}catch(e){document.documentElement.dataset.palette="zinc";}})();</script>
-<meta name="app-build" content="9d793143">
+<meta name="app-build" content="4f4023dc">
 <style>
 /* ===== DESIGN TOKENS (design system v2.0 — docs/SEP_INVOICING_DESIGN_PRINCIPLES.md §3) ===== */
 /* Theme: colour-scheme decides every light-dark() below. <html data-theme> is set before first paint
@@ -50241,9 +50241,17 @@ function parsePickling(msg, ctx) {
       };
       if (headIt) {
         if (tIt && tIt.qty != null && !tIt.part) {
-          // "290×115-4 PICKLING TIME 9:50 AM 400 NOS": the figure is the one after the clock, so what was read before the time as a
-          // count with no unit is the part's own ("-4"), and no unit is guessed.
-          if (headIt.unitGuess) { var hWhole = prodReadItem(tHead.replace(/[\s:*-]+$/, '') + ' 1 NOS', ctx.clients); headIt.part = hWhole.part; headIt.gauge = hWhole.gauge; }
+          // The figure is the one after the clock, with its unit as written there. What was read before the time as a count with
+          // no unit is the size's own thickness where it is one digit after a dash ("290×115-4 PICKLING TIME 9:50 AM 400 NOS");
+          // any other such figure is kept beside the load as its second ("T PIN-45.240 … 300 NOS" is 300 pieces and 45.24 kg;
+          // two in one unit are said), never read into the part's name.
+          if (headIt.unitGuess) {
+            var hT = tHead.replace(/[\s:*-]+$/, '');
+            if (/\d\s*[xX×]\s*\d{2,3}\s*-\s*\d$/.test(hT)) { var hWhole = prodReadItem(hT + ' 1 NOS', ctx.clients); headIt.part = hWhole.part; headIt.gauge = hWhole.gauge; }
+            else { headIt.qty2 = headIt.qty; headIt.unit2 = headIt.unit; }
+          }
+          // A weight written beside the count after the clock is the load's too ("… 400 NOS 26 KG").
+          if (headIt.qty2 == null && tIt.qty2 != null) { headIt.qty2 = tIt.qty2; headIt.unit2 = tIt.unit2; }
           headIt.qty = tIt.qty; headIt.unit = tIt.unit; headIt.qtySrc = tIt.qtySrc; headIt.unitGuess = tIt.unitGuess; tIt = null;
         }
         var hRec = prodItemRecord(headIt, headIt.clientId != null ? null : openFor(headIt), raw, n, date, noDate);

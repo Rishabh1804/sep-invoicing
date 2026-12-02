@@ -157,6 +157,14 @@ test.describe('P293: the barrel’s out and in, then each vat under its heading'
     expect(m.notes).toEqual(['4: A load written on the pickling time’s own line under an incoming block is not read: add it by hand']);
     // A load before the time on its line whose figure stands after the clock: the unit is written, and the size keeps its thickness.
     expect(rows(await rd(['NOVA CLAMPS', '290×115-4 PICKLING TIME 9:50 AM 400 NOS']))).toEqual([['290X115-4', 400, '']]);
+    // Any other figure written before the time is the load's second figure, never part of its name; two in one unit are said.
+    const both = `function(t) { return parseProdPaste(t, prodCtx())[0].read.items.map(function(i) { return [i.part, i.qty, i.unit, i.qty2, i.unit2,
+      i.issues.filter(function(x) { return x.tone !== 'info'; }).map(function(x) { return x.code; }).join(',')]; }); }`;
+    const two = async (line: string) => await ev(page, `(${both})(${JSON.stringify(head + line)})`);
+    expect(await two('KESTREL T PIN-45.240 PICKLING TIME 9:50 AM 300 NOS')).toEqual([['T PIN', 300, 'NOS', 45.24, 'KG', '']]);
+    expect(await two('KESTREL T PIN--300 PICKLING TIME 9:50 AM 45.240 KG')).toEqual([['T PIN', 45.24, 'KG', 300, 'NOS', '']]);
+    expect(await two('NOVA CLAMPS\n52×64(20×5)=90 PICKLING TIME 9:50 AM 400 NOS')).toEqual([['52X64(20X5)', 400, 'NOS', 90, 'NOS', 'twocounts']]);
+    expect(await two('NOVA CLAMPS\n290×115-4 PICKLING TIME 9:50 AM 400 NOS 26 KG')).toEqual([['290X115-4', 400, 'NOS', 26, 'KG', '']]);
     // The barrel's reader takes the words after a client's count as the part: read, so never said as not read.
     m = await rd(['BERRAL OUT TIME 8:15 AM KESTREL 26 KG LATCH M19X55']);
     expect(rows(m)).toEqual([['LATCH M19X55', 26, '']]);

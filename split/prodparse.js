@@ -568,9 +568,17 @@ function parsePickling(msg, ctx) {
       };
       if (headIt) {
         if (tIt && tIt.qty != null && !tIt.part) {
-          // "290×115-4 PICKLING TIME 9:50 AM 400 NOS": the figure is the one after the clock, so what was read before the time as a
-          // count with no unit is the part's own ("-4"), and no unit is guessed.
-          if (headIt.unitGuess) { var hWhole = prodReadItem(tHead.replace(/[\s:*-]+$/, '') + ' 1 NOS', ctx.clients); headIt.part = hWhole.part; headIt.gauge = hWhole.gauge; }
+          // The figure is the one after the clock, with its unit as written there. What was read before the time as a count with
+          // no unit is the size's own thickness where it is one digit after a dash ("290×115-4 PICKLING TIME 9:50 AM 400 NOS");
+          // any other such figure is kept beside the load as its second ("T PIN-45.240 … 300 NOS" is 300 pieces and 45.24 kg;
+          // two in one unit are said), never read into the part's name.
+          if (headIt.unitGuess) {
+            var hT = tHead.replace(/[\s:*-]+$/, '');
+            if (/\d\s*[xX×]\s*\d{2,3}\s*-\s*\d$/.test(hT)) { var hWhole = prodReadItem(hT + ' 1 NOS', ctx.clients); headIt.part = hWhole.part; headIt.gauge = hWhole.gauge; }
+            else { headIt.qty2 = headIt.qty; headIt.unit2 = headIt.unit; }
+          }
+          // A weight written beside the count after the clock is the load's too ("… 400 NOS 26 KG").
+          if (headIt.qty2 == null && tIt.qty2 != null) { headIt.qty2 = tIt.qty2; headIt.unit2 = tIt.unit2; }
           headIt.qty = tIt.qty; headIt.unit = tIt.unit; headIt.qtySrc = tIt.qtySrc; headIt.unitGuess = tIt.unitGuess; tIt = null;
         }
         var hRec = prodItemRecord(headIt, headIt.clientId != null ? null : openFor(headIt), raw, n, date, noDate);

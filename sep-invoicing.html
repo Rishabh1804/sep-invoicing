@@ -19,7 +19,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <!-- Appearance before first paint (§3.2): the device's theme and palette, so nothing flashes in the wrong colours. -->
 <script>(function(){try{var d=document.documentElement,t=localStorage.getItem("sep_inv_theme"),p=localStorage.getItem("sep_inv_palette");if(t==="light"||t==="dark")d.dataset.theme=t;d.dataset.palette=(p==="teal"||p==="terracotta")?p:"zinc";}catch(e){document.documentElement.dataset.palette="zinc";}})();</script>
-<meta name="app-build" content="f493ba3d">
+<meta name="app-build" content="1217643d">
 <style>
 /* ===== DESIGN TOKENS (design system v2.0 — docs/SEP_INVOICING_DESIGN_PRINCIPLES.md §3) ===== */
 /* Theme: colour-scheme decides every light-dark() below. <html data-theme> is set before first paint
@@ -44477,6 +44477,8 @@ function parseRelayRoll(text, roster, sentOn, opts) {
         } else {
           st.iso = iso2; day(iso2); st.nextDay = null;
           st.slot = { start: null, end: null, label: dd[4].trim() }; st.sec = null;
+          // A late shift's in-times (below) end at another day's line as at a heading: the next day's block is the roll's own again.
+          if (st.late) { st.mode = 'out'; st.late = false; }
           ln.role = 'head'; ln.read = 'Now ' + iso2 + (dd[4] ? ' (' + dd[4].trim() + ')' : '');
         }
         return;
@@ -44589,8 +44591,11 @@ function parseRelayRoll(text, roster, sentOn, opts) {
     // out; 3 Dec 2026): the hands under it came in then. It had been read as one more out-time, so a hand in at 3 PM and out
     // at 11 PM was read in at 8:30 AM. Only an in-time alone, read as a slot: a heading that writes both ends ("IN TIME 7:00 PM
     // OUT TIME 5:00 AM") or a night's ("IN TIME 8:00 PM NIGHT HOLD") is a block with its own out, and a line of the roll's
-    // work ("---IN TIME 1:20 PM---" under WORK, the barrel's) is no heading of hands; all three read as before. The in-times run
-    // to the next slot heading, which is an out again whether it writes OUT TIME or a clock alone (below).
+    // work ("---IN TIME 1:20 PM---" under WORK, the barrel's) is no heading of hands; all three read as before. The work is
+    // known only under a heading of the word alone: under one that holds a figure ("WORK V A 1") no work section opens, and a
+    // barrel's in-time there is taken as the hands' (said; a hand named straight under it has no out, said by name). The
+    // in-times run to the next slot heading, which is an out again whether it writes OUT TIME or a clock alone (below), or
+    // to another day's line.
     var lateK = (st.mode === 'out' || st.late) && !(st.sec && st.sec.prod) && /^in\s*-*\s*time(?![a-z])/i.test(bare) && !/\d{1,2}\/\d{1,2}/.test(bare) &&
       !/out|night|hold/i.test(bare) && relayTimes(bare).length === 1 ? relaySlotOrArea(bare) : null;
     if (lateK && lateK.slot) {
@@ -51181,7 +51186,7 @@ function prodFromRoll(msg, ctx) {
       // it (a client, a family, a line) no longer carried.
       if (ln.lateIn) {
         var lt = relayTimes(ln.raw);
-        from = null; to = lt.length ? lt[lt.length - 1].min : null;
+        from = null; to = lt.length ? relayOutMin(lt[lt.length - 1]) : null;
         if (ln.slotFrom != null && ln.slotTo != null) { from = ln.slotFrom; to = ln.slotTo; }
         hint = null; inProd = false; group = null; family = null;
         return;

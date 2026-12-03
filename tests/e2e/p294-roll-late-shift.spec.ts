@@ -15,7 +15,7 @@ function when(offset: number): { dmy: string; iso: string } {
   const dd = String(d.getDate()).padStart(2, '0'), mm = String(d.getMonth() + 1).padStart(2, '0'), yy = String(d.getFullYear()).slice(2);
   return { dmy: `${dd}/${mm}/${yy}`, iso: `${d.getFullYear()}-${mm}-${dd}` };
 }
-const D = when(-2);
+const D = when(-2), N = when(-1);
 
 const STAFF = [
   { id: 1, name: 'Alfa Oraon', comp: 'monthly', dayRate: 520, area: 'vat-a1', onFloor: true, active: true },
@@ -36,11 +36,12 @@ const OUT = [`${D.dmy}/ OUT TIME`, '---3:00 PM---', '1) BRAVO', '---IN TIME- 3:0
 const wa = (at: string, lines: string[]) => `${D.dmy}, ${at} - Supervisor: ${lines.join('\n')}`;
 
 // The plan the rolls would write for the day, nothing applied: [name, mark, in, out, hours, overtime], and what it says.
-const PLAN = `function(t) { var msgs = relaySplit(t).filter(function(m) { var k = relayKind(m.text); return k === 'in' || k === 'out'; });
-  var plan = relayPlan({ text: t, msgs: msgs, choices: {} }), day = plan.days.filter(function(d) { return d.iso === ${JSON.stringify(D.iso)}; })[0];
+const planOn = (iso: string) => `function(t) { var msgs = relaySplit(t).filter(function(m) { var k = relayKind(m.text); return k === 'in' || k === 'out'; });
+  var plan = relayPlan({ text: t, msgs: msgs, choices: {} }), day = plan.days.filter(function(d) { return d.iso === ${JSON.stringify(iso)}; })[0];
   return { rows: day.rows.map(function(r) { return [r.w.name.split(' ')[0], r.next.st, r.next.inMin, r.next.outMin, r.next.hours, r.next.ot]; }).sort(),
     amber: plan.issues.filter(function(i) { return i.tone === 'amber'; }).map(function(i) { return i.text; }),
     info: plan.issues.filter(function(i) { return i.tone === 'info'; }).map(function(i) { return i.text; }) }; }`;
+const PLAN = planOn(D.iso);
 // The work written under a roll: [time, to, client, part, count].
 const WORK = `function(t) { return parseProdPaste(t, prodCtx())[0].read.items.map(function(i) { return [i.time || null, i.to || null, i.clientId == null ? null : i.clientId, i.part, i.qty]; }); }`;
 const W = ['-----WORK----', 'NOVA CLAMPS RING 180 NOS'];
@@ -92,6 +93,11 @@ test.describe('P294: a late shift on a roll', () => {
     const alone = await ev(page, `(${PLAN})(${JSON.stringify(wa('8:40 am', IN))})`) as any;
     expect(alone.rows).toEqual([['Alfa', 'P', 510, 1020, 8, 0], ['Bravo', 'P', 360, 1020, 11, 0], ['Delta', 'P', 510, 1020, 8, 0], ['Ravi', 'P', 510, 900, 6, 0]]);
     expect(alone.amber).toEqual([]);
+    // Within the out-time roll the last line on a hand decides: absent, then named under a later out-time, he is present.
+    const morning = wa('8:40 am', [`${D.dmy}/ IN TIME 8:30 AM`, '1) ALFA', '2) RAVI']);
+    const back = await ev(page, `(${PLAN})(${JSON.stringify(morning + '\n' + roll(['---OUT TIME 5:00 PM---', '1) ALFA', '2) RAVI--ABSENT', '---OUT TIME 11:00 PM---', '3) RAVI']))})`) as any;
+    expect(back.rows).toEqual([['Alfa', 'P', 510, 1020, 8, 0], ['Ravi', 'P', 510, 1380, 14, 0]]);
+    expect(back.amber).toEqual([]);
     // A night's roll of its own names the hand, and the day's out-time roll writes him absent: the absent is of the day shift.
     // He keeps his night, as he did, and nothing is said.
     const nightRoll = wa('7:10 am', [`${D.dmy}/ NIGHT`, 'IN TIME 7:00 PM OUT TIME 5:00 AM', '1) RAVI']), dayOut = roll(['---OUT TIME 5:00 PM---', '1) ALFA', '2) RAVI--ABSENT']);
@@ -131,6 +137,21 @@ test.describe('P294: a late shift on a roll', () => {
     const w1 = await plan(W1);
     expect(w1.rows).toEqual([['Alfa', 'P', 510, 1035, 8, 0], ['Delta', 'P', 510, 1200, 11, 3]]);
     expect(w1.info).toEqual([]);
+    // Under a WORK heading that holds a figure no work section opens: a barrel's in-time there is taken as the hands', and is
+    // said; a hand named straight under it has no out, said by name. (Before the rule he read out at that clock, unsaid.)
+    const W2 = ['---5:15 PM---', '1) ALFA', '---WORK V A 1---', 'BERRAL OUT TIME 12:35 PM NOVA CLAMPS RING 40 KG', '---IN TIME 1:20 PM---', 'NOVA CLAMPS RING 30 KG', '3) DELTA'];
+    const w2 = await plan(W2);
+    expect(w2.rows).toEqual([['Alfa', 'P', 510, 1035, 8, 0], ['Delta', 'P', 800, null, 0, 0]]);
+    expect(w2.info).toEqual(['"IN TIME 1:20 PM" among the out-times: the hands under it came in at 1:20 PM.']);
+    expect(w2.amber.length).toBe(1);
+    expect(w2.amber[0]).toContain('Delta Hembrom came in at 1:20 PM');
+    // The in-times end at another day's line too: the next day's block under it reads as it did (a clock beside a name the
+    // hand's out, as on any out-time roll), and the late hand keeps his eight hours.
+    const K5 = roll(['---OUT TIME 5:00 PM---', '1) ALFA', '---IN TIME- 3:00 PM---', 'CHARLIE 11:00 PM', `${N.dmy}/ SECOND DAY`, '1) DELTA 6:10 AM', '2) ECHO']);
+    expect((await ev(page, `(${PLAN})(${JSON.stringify(K5)})`) as any).rows).toEqual([['Alfa', 'P', 510, 1020, 8, 0], ['Charlie', 'P', 900, 1380, 8, 0]]);
+    expect((await ev(page, `(${planOn(N.iso)})(${JSON.stringify(K5)})`) as any).rows).toEqual([['Delta', 'P', 510, 1810, 21, 13], ['Echo', 'P', 510, 1020, 8, 0]]);
+    // Noon written as an in-time is the work's midnight, as an out-time roll's "12 PM" always was.
+    expect(await work(['---IN TIME- 12:00 PM---', 'CHARLIE', '---OUT TIME 11:00 PM---', '5) CHARLIE'].concat(W))).toEqual([[null, '00:00', 11, 'RING', 180]]);
     // A heading the reader does not take as a time is not said to be one.
     const t2 = await plan(['---INTIME 3:00 PM---', 'CHARLIE', '---OUT TIME 11:00 PM---', '5) CHARLIE']);
     expect(t2.rows).toEqual([['Charlie', 'P', 510, 1380, 14, 0]]);
@@ -184,5 +205,12 @@ test.describe('P294: a late shift on a roll', () => {
     expect(t6.rows[0][1]).toBe(false);
     expect(t6.rows[0][2].length).toBe(1);
     expect(t6.rows[0][2][0]).toContain('no out-time is written for them on the roll');
+    // And a late in-time against a morning's.
+    await page.reload();
+    await page.waitForSelector('body.inv-booted', { state: 'attached' });
+    await load(page);
+    const t8 = await ev(page, `(${open})(${JSON.stringify(wa('8:40 am', [`${D.dmy}/ IN TIME 8:30 AM`, '1) ALFA', '2) CHARLIE']) + '\n' + roll(['---IN TIME- 3:00 PM---', 'CHARLIE', '---OUT TIME 11:00 PM---', '1) CHARLIE']))})`) as any;
+    expect(t8.rows.map((r: any[]) => [r[0], r[1], r[2].length])).toEqual([['in', true, 0], ['out', false, 1]]);
+    expect(t8.rows[1][2][0]).toContain('under an in-time of 3 PM on the out-time roll');
   });
 });

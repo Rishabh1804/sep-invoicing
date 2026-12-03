@@ -1444,7 +1444,7 @@ function prodFromRoll(msg, ctx) {
       // it (a client, a family, a line) no longer carried.
       if (ln.lateIn) {
         var lt = relayTimes(ln.raw);
-        from = null; to = lt.length ? lt[lt.length - 1].min : null;
+        from = null; to = lt.length ? relayOutMin(lt[lt.length - 1]) : null;
         if (ln.slotFrom != null && ln.slotTo != null) { from = ln.slotFrom; to = ln.slotTo; }
         hint = null; inProd = false; group = null; family = null;
         return;

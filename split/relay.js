@@ -559,6 +559,8 @@ function parseRelayRoll(text, roster, sentOn, opts) {
         } else {
           st.iso = iso2; day(iso2); st.nextDay = null;
           st.slot = { start: null, end: null, label: dd[4].trim() }; st.sec = null;
+          // A late shift's in-times (below) end at another day's line as at a heading: the next day's block is the roll's own again.
+          if (st.late) { st.mode = 'out'; st.late = false; }
           ln.role = 'head'; ln.read = 'Now ' + iso2 + (dd[4] ? ' (' + dd[4].trim() + ')' : '');
         }
         return;
@@ -671,8 +673,11 @@ function parseRelayRoll(text, roster, sentOn, opts) {
     // out; 3 Dec 2026): the hands under it came in then. It had been read as one more out-time, so a hand in at 3 PM and out
     // at 11 PM was read in at 8:30 AM. Only an in-time alone, read as a slot: a heading that writes both ends ("IN TIME 7:00 PM
     // OUT TIME 5:00 AM") or a night's ("IN TIME 8:00 PM NIGHT HOLD") is a block with its own out, and a line of the roll's
-    // work ("---IN TIME 1:20 PM---" under WORK, the barrel's) is no heading of hands; all three read as before. The in-times run
-    // to the next slot heading, which is an out again whether it writes OUT TIME or a clock alone (below).
+    // work ("---IN TIME 1:20 PM---" under WORK, the barrel's) is no heading of hands; all three read as before. The work is
+    // known only under a heading of the word alone: under one that holds a figure ("WORK V A 1") no work section opens, and a
+    // barrel's in-time there is taken as the hands' (said; a hand named straight under it has no out, said by name). The
+    // in-times run to the next slot heading, which is an out again whether it writes OUT TIME or a clock alone (below), or
+    // to another day's line.
     var lateK = (st.mode === 'out' || st.late) && !(st.sec && st.sec.prod) && /^in\s*-*\s*time(?![a-z])/i.test(bare) && !/\d{1,2}\/\d{1,2}/.test(bare) &&
       !/out|night|hold/i.test(bare) && relayTimes(bare).length === 1 ? relaySlotOrArea(bare) : null;
     if (lateK && lateK.slot) {

@@ -3,8 +3,8 @@ subject: "Attendance: rolls from WhatsApp, the register, paper, needed per shift
 domain: people
 modules: [split/attreg.js, split/attsheet.js, split/relay.js, split/staff.js]
 specs: []
-tests: [P43, P96, P98, P161, P207, P221, P251, P272, P289, P291]
-updated: 2026-12-01 (a line about the next day: P291); 2026-11-25 (the stock in a roll, the night under it, numbering marks: P289); 2026-11-17 (the register's cell: Enter, or one press of Next day, goes on to the next day, P272)
+tests: [P43, P96, P98, P161, P207, P221, P251, P272, P289, P291, P294]
+updated: 2026-12-03 (a late shift on a roll: an in-time alone among an out-time roll's headings, a late hand with no out, an absent on the out-time roll, all said on Messages' row: P294); 2026-12-01 (a line about the next day: P291); 2026-11-25 (the stock in a roll, the night under it, numbering marks: P289); 2026-11-17 (the register's cell: Enter, or one press of Next day, goes on to the next day, P272)
 ---
 
 ### Attendance rolls from WhatsApp
@@ -211,3 +211,52 @@ From every roll in the group's export (P289; the production side is `docs/atlas/
   day's hands are written by their lines. A heading that writes a clock with its night or hold ("NEXT DAY 6:00 AM NIGHT HOLD")
   is the roll's own heading. "Kal" is not read so: it is yesterday as well as tomorrow, and no roll to 30 Nov writes any of the
   three. P291.
+
+### A late shift on a roll (3 Dec 2026)
+
+Where the shifts are staggered, the out-time roll carries a late shift's in-time. The first such roll was read wrong in two
+places (`relay.js`; P294, every name, clock and line made up). The Governors' reads of the first cut are folded here.
+- **An in-time alone among an out-time roll's headings** ("---IN TIME- 3:00 PM---" over the late shift's hands) **is the
+  in-time of the hands under it, until the next heading** (an out again, whether it writes OUT TIME or a clock alone) or
+  another day's line.
+  It had been read as one more out-time, so a hand in at 3 PM and out at 11 PM was written in at 8:30 AM: fourteen hours for
+  eight. It is said (info). **Its reach**: the heading must begin IN TIME, hold one clock, no date and none of *out*, *night*,
+  *hold*, be read as a time (`relaySlotOrArea`), and not stand in a work section. So a heading with both ends ("IN TIME 7:00 PM
+  OUT TIME 5:00 AM"), a night hold's, a barrel's in-time under WORK, "INTIME", "IN 3 PM" and "3 PM IN TIME" read as before;
+  so does an in-time roll's own "IN TIME 8:30 AM", unless a line beginning OUT TIME stands above it in that roll (the reader
+  is among out-times then: mode decides, not the roll's kind). **A work section opens only under a heading of the word
+  alone**: under one that holds a figure ("WORK V A 1") a barrel's in-time is taken as the hands' and said, and a hand named
+  straight under it has no out, said by name. **The work written under the roll reads every such heading as it did**
+  (`prodFromRoll`, `ln.lateIn`): the rule is the hands'.
+- **A late hand whom no out-time names has no out**, and so no hours, until one is written: amber, by name. The general
+  shift's 5 PM is not his (it had read him two hours with nothing said). "All out 5 PM" on the roll is an out for him too.
+- **A hand the morning's roll has from 8:30 and the out-time roll has under the late in-time** keeps the earlier in-time
+  (in-times merge to the least), and is said, amber, by name: one of the two rolls is wrong, and the reader cannot say which.
+- **An absent on the out-time roll undoes a present on the in-time roll** (`relayPlan`), whichever is read first, and is said,
+  amber, with the day: the out-time roll is the day's last word. Pasted together, present had won, and a hand who did not come
+  kept the hours the morning's line read. Pasted one after the other (the daily route) the out-time roll already wrote absent
+  over the saved mark, with nothing said: it is said there too. Within the out-time roll its last line on the hand decides
+  (absent, then named under a later out-time: present; present, then on the absent list: absent, said), and **a night's
+  presence is not undone** (in from 4 PM, or "NAME NIGHT"): the out-time roll's absent is of the day shift.
+- **On Messages** these three ambers are drawn on the roll's own row and the roll waits for its tick (`MC_SAY_ROLL`,
+  `mcReadAll`; [platform/messages-and-photos](../platform/messages-and-photos.md)). They had been drawn only on Staff's paste
+  review, and Messages is where a roll is ticked: an absent was written from a tick the roll came with.
+- **The check that was there**: a day that reads over 16 hours is said amber, by name and day (`relayPlan`). A day of exactly
+  16 is not.
+- **Measured**: the plan of every roll the codex holds (327, over 194 days; 101 days with two rolls or more), alone and with its
+  day's other rolls, and the book's stored messages as one paste (135 rolls, 64 days), on an empty attendance: none differs
+  from `main`; nor does any production reading of the same corpus. Those rolls end before the first late shift, so this shows
+  only that no old reading moved. The first cut moved one (a night's block under an out-time roll in one paste), and its second
+  left the in-times running past a clock written alone: forty made-up rolls and the Governors' cases now read as on `main`
+  wherever the rule does not reach.
+- **Not built, and what a roll can still read wrong**: an in-time roll writes no shift. **Where the morning's roll writes the
+  late hand with his clock ("NAME 3:00 PM"), it is read as his out from 8:30**, as an afternoon clock on any in-time list
+  is; when he then comes he is read from 8:30 (to 3 PM in one paste, to the out-time heading one after the other), and the
+  amber on the two in-times is said but speaks only of the in. Whether that clock is his in is not ruled. An in-time and an
+  out-time on two lines over a block: the info is said and the hand reads from 8:30. The out-time roll saved first and the in-time roll after it: present is written over the absent
+  (read the day's rolls again and the absent wins, said). A heading with both ends inside the day ("IN TIME 3:00 PM OUT TIME
+  11:00 PM") still reads its hands from 8:30. A clock beside a name under a late in-time ("NAME 4:00 PM") is read as his out, as
+  an afternoon clock on any in-time list is. EXTRA written under a late in-time is a block with no end. "2.00 PM" is not read
+  as 2 PM.
+
+

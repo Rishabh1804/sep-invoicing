@@ -18,6 +18,7 @@ var MC_PROD = { pickling: true, production: true, runs: true, power: true };
    in one unit, a unit the reader guessed and a size it did not read (prodparse.js). The row draws the reading, not what was
    written, so a wrong one could be ticked looking like a load written right. Every other amber stays with the message's review: one production message in five carries one, most of them a line not written. */
 var MC_SAY = { gaugeplus: true, gaugeleft: true, twocounts: true, unit: true, unread: true };
+var MC_SAY_ROLL = { absentout: true, lateout: true, latein: true };   // the rolls' plan's ambers said on a roll's row (mcReadAll)
 var MC_TICK_AT = 0.9;   // the sorter's confidence a roll, stock or cash message must reach to come ticked
 // A day-and-kind group's noun: "Tick the 6 pickling loads of 28 Oct".
 var MC_NOUN = {
@@ -297,6 +298,15 @@ function mcReadAll() {
     var k = r.kind + '|' + r.key;
     if (seen[k]) { r.dup = 'The same message is earlier here'; r.tickable = r.def = false; }
     seen[k] = true;
+  });
+  // What the rolls' plan says of a hand's day that moves his pay (relay.js: absent on the out-time roll against a present, a
+  // late hand with no out, two in-times) is said on that roll's row, and the roll then waits for its tick. A roll's row reads
+  // one roll; these come from the rolls together and the day as saved, and were drawn nowhere here (3 Dec 2026).
+  var rolls = _mc.list.filter(function(r) { return (r.kind === 'in' || r.kind === 'out') && r.tickable; });
+  var rp = rolls.length ? mcRollPlan(rolls) : null;
+  if (rp) rp.plan.issues.forEach(function(is) {
+    var row = is.tone === 'amber' && MC_SAY_ROLL[is.code] && is.mi != null ? rolls[is.mi] : null;
+    if (row && row.ambers.indexOf(is.text) < 0) { row.ambers.push(is.text); row.def = false; }
   });
 }
 function mcShown() { return _mc.list.filter(function(r) { return !r.dup; }); }

@@ -1439,9 +1439,17 @@ function prodFromRoll(msg, ctx) {
         if (pa.length) hint = pa[0];
         return;
       }
-      // An in-time written inside an out-time roll (relay.js, the late shift) is when its hands came, not when the roll's work ran:
-      // the work keeps the times it took before.
-      if (/^Slot from|^Out at/.test(ln.read) && !ln.lateIn) {
+      // An in-time written inside an out-time roll (relay.js, the late shift) is the hands'. For the work under the roll it is
+      // read as it was before the hands' rule: one more heading of an out-time roll, its clock the end, and what stood above
+      // it (a client, a family, a line) no longer carried.
+      if (ln.lateIn) {
+        var lt = relayTimes(ln.raw);
+        from = null; to = lt.length ? lt[lt.length - 1].min : null;
+        if (ln.slotFrom != null && ln.slotTo != null) { from = ln.slotFrom; to = ln.slotTo; }
+        hint = null; inProd = false; group = null; family = null;
+        return;
+      }
+      if (/^Slot from|^Out at/.test(ln.read)) {
         var tt = relayTimes(ln.raw);
         from = null; to = null;
         // An out-time roll's head is when the slot ended; an in-time roll's, when it began.

@@ -3,8 +3,8 @@ subject: "Production readers: slots as text, the barrel list, the night block"
 domain: floor
 modules: [split/prodparse.js]
 specs: []
-tests: [P189, P220, P222, P264, P277, P289, P291, P292, P293]
-updated: 2026-12-02 (the barrel's part ends at a vat's heading, a clock written before the client, a load with no unit at a line's end, what is not read said: P293; the vats' pickling and the barrel's out and in in one message, an out written alone, a second client mid-line, a new line's time starting afresh, two figures in one unit: P292); 2026-12-01 (a gauge written with +: P291); 2026-11-30 (a line sent alone, a load arrived and waiting, a load sent again said amber, a clock with no colon, a long dash run: P289); 2026-11-28 (a line before or after the clock, a roll's work, a time sent alone, the loads a first reading missed: P289); 2026-11-27 (a line under each load, loads with no time, the night's work: P289); 2026-11-26 (the pickling hand's times over their loads; the supervisor's day on the lines, the barrel's out and in: P289); 2026-11-25 (the readers set against the owner's export: P289); 2026-11-17 (the day a line was taught is the device's day, written as a date: P277)
+tests: [P189, P220, P222, P264, P277, P289, P291, P292, P293, P294]
+updated: 2026-12-03 (a late in-time heading and a roll's work: P294); 2026-12-02 (the barrel's part ends at a vat's heading, a clock written before the client, a load with no unit at a line's end, what is not read said: P293; the vats' pickling and the barrel's out and in in one message, an out written alone, a second client mid-line, a new line's time starting afresh, two figures in one unit: P292); 2026-12-01 (a gauge written with +: P291); 2026-11-30 (a line sent alone, a load arrived and waiting, a load sent again said amber, a clock with no colon, a long dash run: P289); 2026-11-28 (a line before or after the clock, a roll's work, a time sent alone, the loads a first reading missed: P289); 2026-11-27 (a line under each load, loads with no time, the night's work: P289); 2026-11-26 (the pickling hand's times over their loads; the supervisor's day on the lines, the barrel's out and in: P289); 2026-11-25 (the readers set against the owner's export: P289); 2026-11-17 (the day a line was taught is the device's day, written as a date: P277)
 ---
 
 ### Production typed as text, a slot a line
@@ -43,7 +43,8 @@ Owner, 16 Oct 2026: *"Parser is not reading night 8 pm to 6 am, the production b
 reading of the work under the slot takes them (`prodFromRoll`): a heading that writes both ends ("NIGHT 8 PM TO 6 AM") is the night's whole
 span, and the work under it ran 8 PM to 6 AM on the roll's day, on the line headed above it. It had read the heading as the hour the crew
 went home: a run ending at 6 AM with no start, dated as a morning. A gauge written after the count ("2700 NOS 25×6") is the part's
-(`prodReadItem`).
+(`prodReadItem`). A late shift's in-time alone among an out-time roll's headings is the hands' (`ln.lateIn`;
+`docs/atlas/people/attendance-rolls.md`): the work under it reads that heading as it did. P294.
 
 ### A message no reader knows: entered from its text, and taught
 Owner, 17 Nov 2026: a paste refused with *"No pickling or production lines found in that text"* *"should lead the app user to enter data

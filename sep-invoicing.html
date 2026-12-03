@@ -19,7 +19,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <!-- Appearance before first paint (§3.2): the device's theme and palette, so nothing flashes in the wrong colours. -->
 <script>(function(){try{var d=document.documentElement,t=localStorage.getItem("sep_inv_theme"),p=localStorage.getItem("sep_inv_palette");if(t==="light"||t==="dark")d.dataset.theme=t;d.dataset.palette=(p==="teal"||p==="terracotta")?p:"zinc";}catch(e){document.documentElement.dataset.palette="zinc";}})();</script>
-<meta name="app-build" content="331b40f0">
+<meta name="app-build" content="f493ba3d">
 <style>
 /* ===== DESIGN TOKENS (design system v2.0 — docs/SEP_INVOICING_DESIGN_PRINCIPLES.md §3) ===== */
 /* Theme: colour-scheme decides every light-dark() below. <html data-theme> is set before first paint
@@ -44578,23 +44578,26 @@ function parseRelayRoll(text, roster, sentOn, opts) {
     // The time may run on ("Out time5:00 pm"): relayKind's test of the same word (the QA chain, 2 Oct 2026).
     if (/^out\s*-*\s*time(?![a-z])/i.test(bare) && !/\d{1,2}\/\d{1,2}/.test(bare)) {
       var ot2 = relayTimes(bare);
-      st.mode = 'out';
+      st.mode = 'out'; st.late = false;
       st.slot = { start: null, end: ot2.length ? relayOutMin(ot2[0]) : null, label: bare };
       newSection([], null); st.sec.slotOnly = true;
       ln.role = 'head'; ln.read = 'Out-times from here';
       return;
     }
 
-    // "----IN TIME- 2:00 PM----" inside an out-time roll (the late shift of the staggered shifts, 2 Dec 2026): the hands under
-    // it came in then, until the next out-time heading. It had been read as one more out-time, so a hand in at 2 PM and out at
-    // 10 PM was written in at 8:30 AM, 13 hours for 8. The heading itself is read below, as an in-time roll's own slot is.
-    // Only an in-time alone: a heading that writes both ends ("IN TIME 6:00 PM OUT TIME 6:00 AM", a night's block) is a slot
-    // with its own out, read as it always was.
-    if (st.mode === 'out' && /^in\s*-*\s*time(?![a-z])/i.test(bare) && !/\d{1,2}\/\d{1,2}/.test(bare) && !/out/i.test(bare) && relayTimes(bare).length === 1) {
-      st.mode = 'in';
-      // The hands' in-time, never the time of the work written under the roll (prodFromRoll leaves this heading alone).
+    // "---IN TIME- 3:00 PM---" among an out-time roll's headings (a late shift's hands, written on the roll that carries their
+    // out; 3 Dec 2026): the hands under it came in then. It had been read as one more out-time, so a hand in at 3 PM and out
+    // at 11 PM was read in at 8:30 AM. Only an in-time alone, read as a slot: a heading that writes both ends ("IN TIME 7:00 PM
+    // OUT TIME 5:00 AM") or a night's ("IN TIME 8:00 PM NIGHT HOLD") is a block with its own out, and a line of the roll's
+    // work ("---IN TIME 1:20 PM---" under WORK, the barrel's) is no heading of hands; all three read as before. The in-times run
+    // to the next slot heading, which is an out again whether it writes OUT TIME or a clock alone (below).
+    var lateK = (st.mode === 'out' || st.late) && !(st.sec && st.sec.prod) && /^in\s*-*\s*time(?![a-z])/i.test(bare) && !/\d{1,2}\/\d{1,2}/.test(bare) &&
+      !/out|night|hold/i.test(bare) && relayTimes(bare).length === 1 ? relaySlotOrArea(bare) : null;
+    if (lateK && lateK.slot) {
+      st.mode = 'in'; st.late = true;
+      // The hands' in-time. The work written under the roll reads this heading as it did before (prodFromRoll).
       ln.lateIn = true;
-      out.issues.push({ tone: 'info', n: ln.n, text: '"' + bare + '" on an out-time roll: the hands under it came in at ' + relayClockLabel(relayTimes(bare)[0].min) + '.' });
+      out.issues.push({ tone: 'info', n: ln.n, text: '"' + bare + '" among the out-times: the hands under it came in at ' + relayClockLabel(relayTimes(bare)[0].min) + '.' });
     }
 
     // "All out" / "Baki sab 5 pm out": everyone not named leaves at that time.
@@ -44650,6 +44653,10 @@ function parseRelayRoll(text, roster, sentOn, opts) {
       var nightA = sched ? sched.start : RELAY_NIGHT, nightB = sched ? sched.end : 1440 + RELAY_MORNING;
       if (sched && kindH.nightDefault) { kindH.start = nightA; kindH.end = nightB; }
       if (kindH.slot) {
+        // The late shift's in-times end at the next slot heading: on an out-time roll that is an out, as every heading of it
+        // is but the in-time alone. A clock alone after it ("---11:00 PM---") had been read as a slot's start: the hands under
+        // it in at 11 PM with no out.
+        if (st.late && !ln.lateIn) { st.mode = 'out'; st.late = false; }
         // A heading that writes both ends ("night hold-8 pm to 6 am") gives its block both: the start is no longer
         // taken to be 5 PM. A single time is only when the crew under it went home.
         if (st.mode === 'out') {
@@ -44822,6 +44829,8 @@ function parseRelayRoll(text, roster, sentOn, opts) {
           else p.inExp = relayMin(p.inExp, tms[0].min);
         }
         if (slotIn != null) p.inSlot = relayMin(p.inSlot, slotIn);
+        // Under a late shift's in-time on an out-time roll: kept, for the two things the plan says of such a hand.
+        if (st.late && slotIn != null) p.lateIn = slotIn;
         // A slot that starts in the evening (the night hold, a block) and says when it ends: that is when its hands went
         // home. With no out taken from it, a hand who came at 8 PM was read as out at 5 PM, and so at 5 PM the NEXT day.
         // The morning and the 8:30 shift keep the 5 PM default: their hands stand the general shift after them.
@@ -44913,12 +44922,15 @@ function relayPersonMark(p, w, restOut) {
     if (inMin == null) inMin = p.nightIn != null ? p.nightIn : RELAY_GENERAL;
     if (p.outExp != null) outMin = p.outExp;
     else if (p.outSlot != null) outMin = p.outSlot;
+    // A late shift's hand whom no out-time names: the general shift's 5 PM is not his out. No out, and so no hours, until one is
+    // written (said by the plan). He had read in at 3 PM, out at 5 PM, two hours, with nothing said.
+    else if (p.lateIn != null && restOut == null) { outMin = null; said = false; }
     else { outMin = restOut != null ? restOut : RELAY_GENERAL_OUT; said = false; }
   }
   // An out the roll wrote for the hand or their slot that is not after they came ran past midnight. One it did not write
   // for them (5 PM, the gate's 7 PM, "everyone else left at") is the others' time: before the hand came in, it is no
   // out-time of theirs at all, never the same hour the next day (21 hours off an 8 PM heading, the QA of 30 Sep 2026).
-  if (outMin <= inMin) { if (said) outMin += 1440; else outMin = null; }
+  if (outMin != null && outMin <= inMin) { if (said) outMin += 1440; else outMin = null; }
   var h = relayHoursOf(inMin, outMin, w, area);
   return { st: 'P', ot: h.ot, hours: h.hours, area: area, inMin: inMin, outMin: outMin };
 }
@@ -45029,9 +45041,13 @@ function relayPlan(rv) {
       Object.keys(d.people).forEach(function(id) {
         var p = d.people[id], e = t.people[id];
         // Which roll said what of the hand, for the one disagreement read below: present on the in-time roll, absent on the out.
-        var said = (r.kind === 'out' ? 'out' : 'in') + (p.st === 'A' ? 'A' : 'P');
-        if (!e) { e = t.people[id] = JSON.parse(JSON.stringify(p)); e._said = {}; e._said[said] = mi; return; }
+        // A night's presence on a roll of its own (in from 4 PM, or "NAME NIGHT") is not the day's: the out-time roll's absent
+        // is of the day shift, and does not undo it, as an in-time roll's absent does not undo a night's mark (below).
+        var nightP = p.st === 'P' && (p.nightNote || p.nightIn != null || (relayMin(p.inExp, p.inSlot) != null && relayMin(p.inExp, p.inSlot) >= 960));
+        var said = r.kind === 'out' ? (p.st === 'A' ? 'outA' : 'outP') : (p.st === 'A' ? 'inA' : nightP ? 'inN' : 'inP');
+        if (!e) { e = t.people[id] = JSON.parse(JSON.stringify(p)); e._said = {}; e._said[said] = mi; if (p.lateIn != null) e.lateMi = mi; return; }
         e._said[said] = mi;
+        if (p.lateIn != null) { e.lateIn = p.lateIn; e.lateMi = mi; }
         if (p.st === 'P') e.st = 'P';
         if (p.nightNote) e.nightNote = true;
         ['inExp', 'inSlot', 'nightIn'].forEach(function(k) { if (p[k] != null) e[k] = e[k] == null ? p[k] : Math.min(e[k], p[k]); });
@@ -45049,16 +45065,19 @@ function relayPlan(rv) {
   Object.keys(days).sort().forEach(function(iso) {
     var t = days[iso], live = S.attendance && S.attendance[iso], rec = relayBaseDay(rv, iso);
     var rows = [];
-    // "NAME--ABSENT" on the out-time roll, where the in-time roll of the same paste has the hand present (2 Dec 2026: a line
-    // "NAME 2:00 PM" on the morning's roll, for a hand who did not come): the out-time roll is the day's last word, so the
-    // hand is absent, and it is said. Pasted one after the other the out-time roll already wrote absent over the mark;
-    // pasted together, present won and the hand was paid the hours the morning's line read.
+    // "NAME--ABSENT" on the out-time roll, where the in-time roll has the hand present (a line "NAME 3:00 PM" on the morning's
+    // roll, for a hand who did not come): the out-time roll is the day's last word, so the hand is absent, and it is said.
+    // Pasted together, present had won, and the hand would have been given the hours the morning's line read; pasted one
+    // after the other the out-time roll wrote absent over the saved mark with nothing said (below). A hand the out-time roll
+    // names present anywhere stays present, and a night's presence is not undone.
+    var saidOf = {};
+    var absentSay = function(id, mi) {
+      issues.push({ tone: 'amber', code: 'absentout', mi: mi, text: (byId[id] ? byId[id].name : 'A hand') + ' is present on the in-time roll and absent on the out-time roll of ' +
+        formatDate(iso) + ': read as absent. If that is wrong, mark the day by hand.' });
+    };
     Object.keys(t.people).forEach(function(id) {
-      var p = t.people[id], sd = p._said || {};
-      if (sd.outA != null && sd.outP == null && sd.inP != null) {
-        p.st = 'A';
-        issues.push({ tone: 'amber', mi: sd.outA, text: (byId[id] ? byId[id].name : 'A hand') + ' is present on the in-time roll and absent on the out-time roll: read as absent. If that is wrong, mark the day by hand.' });
-      }
+      var p = t.people[id], sd = saidOf[id] = p._said || {};
+      if (sd.outA != null && sd.outP == null && sd.inP != null) { p.st = 'A'; absentSay(id, sd.outA); }
       delete p._said;
     });
     Object.keys(t.people).forEach(function(id) {
@@ -45085,6 +45104,9 @@ function relayPlan(rv) {
       }
       var next = relayPersonMark(q, w, t.restOut);
       next.outKnown = next.outMin != null && (q.outExp != null || q.outSlot != null || t.restOut != null || t.kinds.indexOf('out') >= 0);
+      // The out-time roll's absent over a present the rolls wrote before (the in-time roll saved that morning): said as it is
+      // where both come in one paste.
+      if (!rv.reread && prev && prev.src === 'relay' && prev.st === 'P' && next.st === 'A' && saidOf[id] && saidOf[id].outA != null && saidOf[id].inP == null) absentSay(id, saidOf[id].outA);
       // Read again, the mark is set beside the one the rolls wrote before, which it replaces.
       var was = rv.reread ? (live && live.marks && live.marks[id] && live.marks[id].src === 'relay' ? live.marks[id] : null) : prev;
       var same = was && was.st === next.st && was.area === next.area && was.hours === next.hours && was.ot === next.ot;
@@ -45116,8 +45138,13 @@ function relayPlan(rv) {
       if (r.change === 'kept' || n.st !== 'P' || !r.w) return;
       if (n.hours > 16) issues.push({ tone: 'amber', n: first, text:r.w.name + ' reads ' + n.hours + ' hours on ' + formatDate(iso) + ' (' +
         relayClockLabel(n.inMin) + ' – ' + relayClockLabel(n.outMin) + '): check the times on the roll, or correct the day after saving.' });
+      else if (n.outMin == null && r.p.lateIn != null) issues.push({ tone: 'amber', code: 'lateout', mi: r.p.lateMi, n: first, text: r.w.name + ' came in at ' + relayClockLabel(n.inMin) + ' on ' + formatDate(iso) +
+        ' and no out-time is written for them on the roll: 0 hours until one is. Correct the day after saving.' });
       else if (n.outMin == null) issues.push({ tone: 'amber', n: first, text: r.w.name + ' came in at ' + relayClockLabel(n.inMin) + ' on ' + formatDate(iso) +
         ' and nothing on the roll says when they left: 0 hours until the out-time roll is pasted.' });
+      // A hand the in-time roll has from the morning and the out-time roll has under a late in-time: the earlier stands, said.
+      if (r.p.lateIn != null && n.inMin != null && n.inMin < r.p.lateIn) issues.push({ tone: 'amber', code: 'latein', mi: r.p.lateMi, n: first, text: r.w.name + ' is in from ' + relayClockLabel(n.inMin) +
+        ' on ' + formatDate(iso) + ' and under an in-time of ' + relayClockLabel(r.p.lateIn) + ' on the out-time roll: read from ' + relayClockLabel(n.inMin) + '. If they came at ' + relayClockLabel(r.p.lateIn) + ', correct the day.' });
     });
     rows.sort(function(a, b) {
       var o = { P: 0, H: 1, A: 2 };
@@ -47810,6 +47837,7 @@ var MC_PROD = { pickling: true, production: true, runs: true, power: true };
    in one unit, a unit the reader guessed and a size it did not read (prodparse.js). The row draws the reading, not what was
    written, so a wrong one could be ticked looking like a load written right. Every other amber stays with the message's review: one production message in five carries one, most of them a line not written. */
 var MC_SAY = { gaugeplus: true, gaugeleft: true, twocounts: true, unit: true, unread: true };
+var MC_SAY_ROLL = { absentout: true, lateout: true, latein: true };   // the rolls' plan's ambers said on a roll's row (mcReadAll)
 var MC_TICK_AT = 0.9;   // the sorter's confidence a roll, stock or cash message must reach to come ticked
 // A day-and-kind group's noun: "Tick the 6 pickling loads of 28 Oct".
 var MC_NOUN = {
@@ -48089,6 +48117,15 @@ function mcReadAll() {
     var k = r.kind + '|' + r.key;
     if (seen[k]) { r.dup = 'The same message is earlier here'; r.tickable = r.def = false; }
     seen[k] = true;
+  });
+  // What the rolls' plan says of a hand's day that moves his pay (relay.js: absent on the out-time roll against a present, a
+  // late hand with no out, two in-times) is said on that roll's row, and the roll then waits for its tick. A roll's row reads
+  // one roll; these come from the rolls together and the day as saved, and were drawn nowhere here (3 Dec 2026).
+  var rolls = _mc.list.filter(function(r) { return (r.kind === 'in' || r.kind === 'out') && r.tickable; });
+  var rp = rolls.length ? mcRollPlan(rolls) : null;
+  if (rp) rp.plan.issues.forEach(function(is) {
+    var row = is.tone === 'amber' && MC_SAY_ROLL[is.code] && is.mi != null ? rolls[is.mi] : null;
+    if (row && row.ambers.indexOf(is.text) < 0) { row.ambers.push(is.text); row.def = false; }
   });
 }
 function mcShown() { return _mc.list.filter(function(r) { return !r.dup; }); }
@@ -51139,9 +51176,17 @@ function prodFromRoll(msg, ctx) {
         if (pa.length) hint = pa[0];
         return;
       }
-      // An in-time written inside an out-time roll (relay.js, the late shift) is when its hands came, not when the roll's work ran:
-      // the work keeps the times it took before.
-      if (/^Slot from|^Out at/.test(ln.read) && !ln.lateIn) {
+      // An in-time written inside an out-time roll (relay.js, the late shift) is the hands'. For the work under the roll it is
+      // read as it was before the hands' rule: one more heading of an out-time roll, its clock the end, and what stood above
+      // it (a client, a family, a line) no longer carried.
+      if (ln.lateIn) {
+        var lt = relayTimes(ln.raw);
+        from = null; to = lt.length ? lt[lt.length - 1].min : null;
+        if (ln.slotFrom != null && ln.slotTo != null) { from = ln.slotFrom; to = ln.slotTo; }
+        hint = null; inProd = false; group = null; family = null;
+        return;
+      }
+      if (/^Slot from|^Out at/.test(ln.read)) {
         var tt = relayTimes(ln.raw);
         from = null; to = null;
         // An out-time roll's head is when the slot ended; an in-time roll's, when it began.

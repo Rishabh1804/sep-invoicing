@@ -19,7 +19,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <!-- Appearance before first paint (§3.2): the device's theme and palette, so nothing flashes in the wrong colours. -->
 <script>(function(){try{var d=document.documentElement,t=localStorage.getItem("sep_inv_theme"),p=localStorage.getItem("sep_inv_palette");if(t==="light"||t==="dark")d.dataset.theme=t;d.dataset.palette=(p==="teal"||p==="terracotta")?p:"zinc";}catch(e){document.documentElement.dataset.palette="zinc";}})();</script>
-<meta name="app-build" content="9fbf8ea6">
+<meta name="app-build" content="331b40f0">
 <style>
 /* ===== DESIGN TOKENS (design system v2.0 — docs/SEP_INVOICING_DESIGN_PRINCIPLES.md §3) ===== */
 /* Theme: colour-scheme decides every light-dark() below. <html data-theme> is set before first paint
@@ -44588,8 +44588,12 @@ function parseRelayRoll(text, roster, sentOn, opts) {
     // "----IN TIME- 2:00 PM----" inside an out-time roll (the late shift of the staggered shifts, 2 Dec 2026): the hands under
     // it came in then, until the next out-time heading. It had been read as one more out-time, so a hand in at 2 PM and out at
     // 10 PM was written in at 8:30 AM, 13 hours for 8. The heading itself is read below, as an in-time roll's own slot is.
-    if (st.mode === 'out' && /^in\s*-*\s*time(?![a-z])/i.test(bare) && !/\d{1,2}\/\d{1,2}/.test(bare) && relayTimes(bare).length) {
+    // Only an in-time alone: a heading that writes both ends ("IN TIME 6:00 PM OUT TIME 6:00 AM", a night's block) is a slot
+    // with its own out, read as it always was.
+    if (st.mode === 'out' && /^in\s*-*\s*time(?![a-z])/i.test(bare) && !/\d{1,2}\/\d{1,2}/.test(bare) && !/out/i.test(bare) && relayTimes(bare).length === 1) {
       st.mode = 'in';
+      // The hands' in-time, never the time of the work written under the roll (prodFromRoll leaves this heading alone).
+      ln.lateIn = true;
       out.issues.push({ tone: 'info', n: ln.n, text: '"' + bare + '" on an out-time roll: the hands under it came in at ' + relayClockLabel(relayTimes(bare)[0].min) + '.' });
     }
 
@@ -51135,7 +51139,9 @@ function prodFromRoll(msg, ctx) {
         if (pa.length) hint = pa[0];
         return;
       }
-      if (/^Slot from|^Out at/.test(ln.read)) {
+      // An in-time written inside an out-time roll (relay.js, the late shift) is when its hands came, not when the roll's work ran:
+      // the work keeps the times it took before.
+      if (/^Slot from|^Out at/.test(ln.read) && !ln.lateIn) {
         var tt = relayTimes(ln.raw);
         from = null; to = null;
         // An out-time roll's head is when the slot ended; an in-time roll's, when it began.

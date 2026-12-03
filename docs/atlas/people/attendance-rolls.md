@@ -219,13 +219,17 @@ them was read wrong in two places (`relay.js`; P294, every name made up).
 - **An in-time written inside an out-time roll** ("----IN TIME- 2:00 PM----" over the late shift's hands, between two out-time
   headings) **is the in-time of the hands under it**, until the next out-time heading. It had been read as one more out-time, so
   a hand in at 2 PM and out at 10 PM was written in at 8:30 AM: 13 hours for 8. The heading is read as an in-time roll's own
-  slot is, and said (info). An out-time roll with no such heading, and an in-time roll's own "IN TIME 8:30 AM", read as before.
+  slot is, and said (info). Only an in-time written alone: a heading with both ends ("IN TIME 6:00 PM OUT TIME 6:00 AM", a
+  night's block) is read as before, and so is the work written under the roll (the heading is the hands', never the work's
+  time). An out-time roll with no such heading, and an in-time roll's own "IN TIME 8:30 AM", read as before.
 - **An absent on the out-time roll undoes a present on the in-time roll of the same paste** (`relayPlan`), whichever is read
   first, and is said, amber: the out-time roll is the day's last word. Pasted one after the other, the out-time roll already
   wrote absent over the mark; pasted together, present had won, and a hand who did not come kept the hours the morning's line
   read. A hand the out-time roll names present anywhere stays present.
 - **Measured**: the plan of every roll the codex holds (327, over 194 days; 101 days with two rolls or more), alone and with its
-  day's other rolls, on an empty attendance: none differs from `main`. Those rolls end before the shifts were staggered, so
+  day's other rolls, and the book's stored messages as one paste (135 rolls, 64 days), on an empty attendance: none differs
+  from `main`; nor does any production reading of the same corpus. The first cut moved one: a night's block under an
+  out-time roll in one paste, which is why the rule asks for an in-time alone. Those rolls end before the shifts were staggered, so
   this shows only that no old reading moved.
 - **Not built**: an in-time roll writes no shift (the early hands stand under 6:00 AM and again under 8:30 AM, and the late
   hands are on neither list), so a late hand has no mark until the out-time roll is read.

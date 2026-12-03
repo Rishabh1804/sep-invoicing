@@ -670,8 +670,12 @@ function parseRelayRoll(text, roster, sentOn, opts) {
     // "----IN TIME- 2:00 PM----" inside an out-time roll (the late shift of the staggered shifts, 2 Dec 2026): the hands under
     // it came in then, until the next out-time heading. It had been read as one more out-time, so a hand in at 2 PM and out at
     // 10 PM was written in at 8:30 AM, 13 hours for 8. The heading itself is read below, as an in-time roll's own slot is.
-    if (st.mode === 'out' && /^in\s*-*\s*time(?![a-z])/i.test(bare) && !/\d{1,2}\/\d{1,2}/.test(bare) && relayTimes(bare).length) {
+    // Only an in-time alone: a heading that writes both ends ("IN TIME 6:00 PM OUT TIME 6:00 AM", a night's block) is a slot
+    // with its own out, read as it always was.
+    if (st.mode === 'out' && /^in\s*-*\s*time(?![a-z])/i.test(bare) && !/\d{1,2}\/\d{1,2}/.test(bare) && !/out/i.test(bare) && relayTimes(bare).length === 1) {
       st.mode = 'in';
+      // The hands' in-time, never the time of the work written under the roll (prodFromRoll leaves this heading alone).
+      ln.lateIn = true;
       out.issues.push({ tone: 'info', n: ln.n, text: '"' + bare + '" on an out-time roll: the hands under it came in at ' + relayClockLabel(relayTimes(bare)[0].min) + '.' });
     }
 

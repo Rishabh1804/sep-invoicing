@@ -1439,7 +1439,9 @@ function prodFromRoll(msg, ctx) {
         if (pa.length) hint = pa[0];
         return;
       }
-      if (/^Slot from|^Out at/.test(ln.read)) {
+      // An in-time written inside an out-time roll (relay.js, the late shift) is when its hands came, not when the roll's work ran:
+      // the work keeps the times it took before.
+      if (/^Slot from|^Out at/.test(ln.read) && !ln.lateIn) {
         var tt = relayTimes(ln.raw);
         from = null; to = null;
         // An out-time roll's head is when the slot ended; an in-time roll's, when it began.

@@ -26,7 +26,7 @@ const STAFF = [
 ];
 
 async function load(page: Page) {
-  await loadAppWithState(page, { ...emptyState(), clients: [], staff: STAFF, attendance: {}, incomingMaterial: noSeedIM() } as unknown as SepState);
+  await loadAppWithState(page, { ...emptyState(), clients: [{ id: 11, name: 'NOVA CLAMPS PVT. LTD.', billingMode: 'piece', gstType: 'intra', gstin: '', address: '' }], staff: STAFF, attendance: {}, incomingMaterial: noSeedIM() } as unknown as SepState);
 }
 
 const IN = [`${D.dmy}/ IN TIME`, '-----6:00AM-----', '----VAT A 2----', '1) BRAVO', '--IN TIME 8:30 AM---', '-----VAT A 1-----', '01) ALFA', '02) RAVI 2:00 PM', '----VAT A 2------', '03) DELTA'];
@@ -57,6 +57,19 @@ test.describe('P294: the staggered shifts on a roll', () => {
     ]);
     expect(got.info).toContain('"IN TIME- 2:00 PM" on an out-time roll: the hands under it came in at 2 PM.');
     expect(got.amber).toEqual([]);
+    // The work written under the roll is read as it was: the in-time heading is the hands', never the time of the work.
+    const WORK = ['-----WORK----', '---VAT A1---', 'NOVA CLAMPS RING 180 NOS'];
+    const work = `function(t) { return parseProdPaste(t, prodCtx())[0].read.items.map(function(i) { return [i.kind, i.time || null, i.to || null, i.line || null, i.part, i.qty]; }); }`;
+    const withIn = await ev(page, `(${work})(${JSON.stringify(wa('9:35 pm', OUT.concat(WORK)))})`) as any[];
+    const without = await ev(page, `(${work})(${JSON.stringify(wa('9:35 pm', OUT.filter(l => !/IN TIME|^CHARLIE$|^ECHO$/.test(l)).concat(WORK)))})`) as any[];
+    expect(withIn.length).toBe(1);
+    expect(withIn).toEqual(without);
+    // A heading that writes both ends is a night's block with its own out, not an in-time alone: its hands and its work read as before.
+    const night = wa('7:10 am', [`${D.dmy}/ OUT TIME 5 :00 PM ALL`, '-----------', `${D.dmy}/ NIGHT`, 'IN TIME 6:00 PM OUT TIME 6:00 AM', '1) BRAVO', '-------WORK----------', 'NOVA CLAMPS RING 180 NOS']);
+    expect(await ev(page, `(${work})(${JSON.stringify(night)})`)).toEqual([['plated', '18:00', '06:00', null, 'RING', 180]]);
+    const nightPlan = await ev(page, `(${PLAN})(${JSON.stringify(night)})`) as any;
+    expect(nightPlan.rows).toEqual([['Bravo', 'P', 1080, 1800, 12, 0]]);
+    expect(nightPlan.info).toEqual([]);
   });
 
   test('an absent on the out-time roll undoes a present on the in-time roll of the same paste, whichever is read first, and says so', async ({ page }) => {

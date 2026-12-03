@@ -667,6 +667,14 @@ function parseRelayRoll(text, roster, sentOn, opts) {
       return;
     }
 
+    // "----IN TIME- 2:00 PM----" inside an out-time roll (the late shift of the staggered shifts, 2 Dec 2026): the hands under
+    // it came in then, until the next out-time heading. It had been read as one more out-time, so a hand in at 2 PM and out at
+    // 10 PM was written in at 8:30 AM, 13 hours for 8. The heading itself is read below, as an in-time roll's own slot is.
+    if (st.mode === 'out' && /^in\s*-*\s*time(?![a-z])/i.test(bare) && !/\d{1,2}\/\d{1,2}/.test(bare) && relayTimes(bare).length) {
+      st.mode = 'in';
+      out.issues.push({ tone: 'info', n: ln.n, text: '"' + bare + '" on an out-time roll: the hands under it came in at ' + relayClockLabel(relayTimes(bare)[0].min) + '.' });
+    }
+
     // "All out" / "Baki sab 5 pm out": everyone not named leaves at that time.
     if (/^all\s*(out)?$|baki\s*sab|all\s+out/i.test(bare)) {
       var at = relayTimes(bare);
@@ -1098,7 +1106,10 @@ function relayPlan(rv) {
       if (t.kinds.indexOf(r.kind) < 0) t.kinds.push(r.kind);
       Object.keys(d.people).forEach(function(id) {
         var p = d.people[id], e = t.people[id];
-        if (!e) { t.people[id] = JSON.parse(JSON.stringify(p)); return; }
+        // Which roll said what of the hand, for the one disagreement read below: present on the in-time roll, absent on the out.
+        var said = (r.kind === 'out' ? 'out' : 'in') + (p.st === 'A' ? 'A' : 'P');
+        if (!e) { e = t.people[id] = JSON.parse(JSON.stringify(p)); e._said = {}; e._said[said] = mi; return; }
+        e._said[said] = mi;
         if (p.st === 'P') e.st = 'P';
         if (p.nightNote) e.nightNote = true;
         ['inExp', 'inSlot', 'nightIn'].forEach(function(k) { if (p[k] != null) e[k] = e[k] == null ? p[k] : Math.min(e[k], p[k]); });
@@ -1116,6 +1127,18 @@ function relayPlan(rv) {
   Object.keys(days).sort().forEach(function(iso) {
     var t = days[iso], live = S.attendance && S.attendance[iso], rec = relayBaseDay(rv, iso);
     var rows = [];
+    // "NAME--ABSENT" on the out-time roll, where the in-time roll of the same paste has the hand present (2 Dec 2026: a line
+    // "NAME 2:00 PM" on the morning's roll, for a hand who did not come): the out-time roll is the day's last word, so the
+    // hand is absent, and it is said. Pasted one after the other the out-time roll already wrote absent over the mark;
+    // pasted together, present won and the hand was paid the hours the morning's line read.
+    Object.keys(t.people).forEach(function(id) {
+      var p = t.people[id], sd = p._said || {};
+      if (sd.outA != null && sd.outP == null && sd.inP != null) {
+        p.st = 'A';
+        issues.push({ tone: 'amber', mi: sd.outA, text: (byId[id] ? byId[id].name : 'A hand') + ' is present on the in-time roll and absent on the out-time roll: read as absent. If that is wrong, mark the day by hand.' });
+      }
+      delete p._said;
+    });
     Object.keys(t.people).forEach(function(id) {
       var p = t.people[id], w = byId[id], prev = rec && rec.marks ? rec.marks[id] : null;
       // A mark typed by hand is kept unless the owner says to use the message (relayApplyPlan's `useMsg`): what the roll would

@@ -477,6 +477,21 @@ function parseRelayRoll(text, roster, sentOn, opts) {
     var refDay = sentOn || localDateStr(), near = isoFromDmy(dm[1], dm[2], refDay.slice(0, 4));
     if (near && dated.slice(0, 4) !== refDay.slice(0, 4) && Math.abs(isoDaysBetween(near, refDay)) <= 60) { yearSlip = dated.slice(0, 4); dated = near; }
   }
+  // A month slipped on the phone (an in-time roll headed with the month before the one it was sent in; owner, 4 Dec 2026): a
+  // written day more than 20 days from the day it was sent, whose day of the month falls within 2 days of the day sent in that month or the one either side
+  // of it, is read there, and said. It had read on that month's day, in a week already paid, and said nothing. Only with the day
+  // it was sent: a roll pasted bare keeps its date.
+  var monthSlip = null;
+  if (dated && sentOn && Math.abs(isoDaysBetween(dated, sentOn)) > 20) {
+    var sm = +sentOn.slice(5, 7), sy = +sentOn.slice(0, 4), best = null;
+    [-1, 0, 1].forEach(function(k) {
+      var m = sm + k, y = sy;
+      if (m < 1) { m += 12; y -= 1; } else if (m > 12) { m -= 12; y += 1; }
+      var c = isoFromDmy(dm[1], m, y), gap = c ? Math.abs(isoDaysBetween(c, sentOn)) : null;
+      if (c && gap <= 2 && (!best || gap < best.gap)) best = { iso: c, gap: gap };
+    });
+    if (best) { monthSlip = dated; dated = best.iso; }
+  }
   out.date = dated || sentOn || null;
   // The night roll is sent the morning after (owner, 30 Oct 2026: "It is sent retrospectively in the morning"): a roll with no
   // date, sent before noon, whose first heading is a night, is that night's, the day before the one it was sent.
@@ -498,6 +513,7 @@ function parseRelayRoll(text, roster, sentOn, opts) {
   else if (nightAfter) out.issues.push({ tone: 'amber', text: 'The roll carries no date and was sent in the morning; its night is read as the night before (' + out.date + ').' });
   else if (!dm) out.issues.push({ tone: 'amber', text: 'The roll carries no date; read as the day it was sent.' });
   else if (!dated) out.issues.push({ tone: 'amber', text: '"' + dm[0] + '" is not a date; read as the day it was sent.' });
+  else if (monthSlip) out.issues.push({ tone: 'amber', text: '"' + dm[0] + '" names ' + formatDate(monthSlip) + ', a month from the day it was sent; read as ' + formatDate(dated) + '. If the roll is of ' + formatDate(monthSlip) + ', correct its date.' });
   else if (yearSlip) out.issues.push({ tone: 'amber', text: '"' + dm[0] + '" names ' + yearSlip + '; read as ' + formatDate(dated) + ', the year it was ' + (sentOn ? 'sent' : 'pasted') + ' in.' });
   var headTimes = relayTimes(first.replace(/\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{2,4}\/?/, ''));
   var st = {
@@ -584,10 +600,16 @@ function parseRelayRoll(text, roster, sentOn, opts) {
     // read as 5 hours (the QA of 30 Sep 2026, on a roll of 25 Sep). Such a tag writes a span and no hours, and is kept at
     // 0 h and asked about, never given hours the roll did not write.
     // "EXTRA16 HOURS" (a roll of Nov 2026): the figure written against the word is its hours, as with a space.
+    // "07) EXTRA 4 HOURS" (the shape of a roll of 4 Dec 2026): an EXTRA numbered in the list of hands is the EXTRA all the same,
+    // and is said. It had read as a name not on the roster and was left out. A hand's line that names EXTRA after the name stays a hand's.
+    var exNumbered = /^0*\d{1,3}\s*[)\].]\s*extra(?:\b|(?=\d))/i.test(bare), exLine = bare;
+    if (exNumbered) bare = bare.replace(/^0*\d{1,3}\s*[)\].]\s*/, '');
     var ex = bare.match(/\bextra(?:\b|(?=\d))\W*(\d+(?:\.\d+)?)\s*(?:h|$)/i) || bare.match(/\bextra(?:\b|(?=\d))\W*(\d+(?:\.\d+)?)(?!\s*(?:[:.]\s*\d|[ap]\.?\s?m\b)|\d)/i);
     var exNoHours = false;
     if (!ex && /\bextra(?:\b|(?=\d))/i.test(bare) && relayTimes(bare).length) { ex = [bare.match(/\bextra(?:\b|(?=\d))/i)[0], '0']; exNoHours = true; }
+    if (exNumbered && !ex) bare = exLine;
     if (ex && !/^\d+\)/.test(bare)) {
+      if (exNumbered) out.issues.push({ tone: 'info', n: ln.n, text: '"' + exLine + '" is numbered like a hand: read as the EXTRA of the block it sits in.' });
       var hrs = +ex[1];
       var times = relayTimes(bare.replace(ex[0], ''));
       if (/evening|night/i.test(bare) && (!st.slot || st.slot.start === RELAY_GENERAL || st.slot.start == null)) {
@@ -1125,6 +1147,7 @@ function relayPlan(rv) {
       var d = r.days[iso];
       var t = days[iso] || (days[iso] = { iso: iso, people: {}, extra: [], restOut: null, holiday: '', notes: [], kinds: [] });
       if (t.kinds.indexOf(r.kind) < 0) t.kinds.push(r.kind);
+      if (r.kind === 'out' && t.outMi == null) t.outMi = mi;
       Object.keys(d.people).forEach(function(id) {
         var p = d.people[id], e = t.people[id];
         // Which roll said what of the hand, for the one disagreement read below: present on the in-time roll, absent on the out.
@@ -1197,7 +1220,7 @@ function relayPlan(rv) {
       // Read again, the mark is set beside the one the rolls wrote before, which it replaces.
       var was = rv.reread ? (live && live.marks && live.marks[id] && live.marks[id].src === 'relay' ? live.marks[id] : null) : prev;
       var same = was && was.st === next.st && was.area === next.area && was.hours === next.hours && was.ot === next.ot;
-      rows.push({ w: w, p: p, prev: was, next: next, change: !was ? 'new' : same ? 'same' : 'updated' });
+      rows.push({ w: w, p: p, q: q, prev: was, next: next, change: !was ? 'new' : same ? 'same' : 'updated' });
     });
     // Present hands already on the day that this paste does not name: "everyone else left at X" (restOut) is theirs
     // too. The in-time roll saved them out at 5 PM on trust; this is when they went. A hand whose out an earlier
@@ -1229,6 +1252,14 @@ function relayPlan(rv) {
         ' and no out-time is written for them on the roll: 0 hours until one is. Correct the day after saving.' });
       else if (n.outMin == null) issues.push({ tone: 'amber', n: first, text: r.w.name + ' came in at ' + relayClockLabel(n.inMin) + ' on ' + formatDate(iso) +
         ' and nothing on the roll says when they left: 0 hours until the out-time roll is pasted.' });
+      // An early hand (in before the 8:30 shift) whom the day's out-time roll does not name, nor an "everyone else left at": read
+      // out at the general shift's 5 PM, as before, and now said. A hand on 3 Dec 2026, in at 6 AM with the hands who went at 2 PM
+      // and named in no out-time block, read to 5 PM with nothing said.
+      var eq = r.q || r.p;
+      if (t.kinds.indexOf('out') >= 0 && t.restOut == null && n.area !== 'gate' && n.inMin != null && n.inMin < RELAY_GENERAL && n.outMin != null &&
+        eq.outExp == null && eq.outSlot == null && r.p.lateIn == null && n.hours <= 16) issues.push({ tone: 'amber', code: 'earlyout', mi: t.outMi, n: first,
+        text: r.w.name + ' came in at ' + relayClockLabel(n.inMin) + ' on ' + formatDate(iso) + ' and the out-time roll does not name them: read as out at ' +
+        relayClockLabel(n.outMin) + ', ' + n.hours + ' hours. If they left with an earlier block, correct the day.' });
       // A hand the in-time roll has from the morning and the out-time roll has under a late in-time: the earlier stands, said.
       if (r.p.lateIn != null && n.inMin != null && n.inMin < r.p.lateIn) issues.push({ tone: 'amber', code: 'latein', mi: r.p.lateMi, n: first, text: r.w.name + ' is in from ' + relayClockLabel(n.inMin) +
         ' on ' + formatDate(iso) + ' and under an in-time of ' + relayClockLabel(r.p.lateIn) + ' on the out-time roll: read from ' + relayClockLabel(n.inMin) + '. If they came at ' + relayClockLabel(r.p.lateIn) + ', correct the day.' });

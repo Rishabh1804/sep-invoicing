@@ -1469,6 +1469,13 @@ function prodFromRoll(msg, ctx) {
     // The chemical stock written into the roll is Stock's (relayStockTail): its lines had been read as fifteen loads (27 Nov 2026).
     if (/^(?:Chemical stock|The chemical stock starts)/.test(ln.read || '')) return;
     var whole = ln.raw.trim();
+    // A roll's work wrapped by the phone (3 Dec 2026; here made up, "…48×57(20×5)=260 / NOS 44×61(20×5)=380 NOS 40×55(20×5)=150
+    // NOS36×50…"): a line that opens with the unit of the line above's last figure gives it back, and a unit written against the next size
+    // ("NOS36×50") is cut from it. Three loads had read as parts named "NOS 44X61…", and two loads as one, the first one's count lost.
+    var UNIT_OPEN = /^(nos|pcs|kgs?)\b\s*(?=\S)/i, prevLn = rr.lines[li - 1], nextLn = rr.lines[li + 1];
+    if (prevLn && prevLn.role === 'note' && /\d\s*$/.test(prevLn.raw) && UNIT_OPEN.test(whole)) whole = whole.replace(UNIT_OPEN, '');
+    if (nextLn && nextLn.role === 'note' && /\d\s*$/.test(whole) && UNIT_OPEN.test(nextLn.raw.trim())) whole += ' ' + nextLn.raw.trim().match(UNIT_OPEN)[1];
+    whole = whole.replace(/\b(nos|pcs)(?=\d)/gi, '$1 ');
     if (prodIsPowerLine(whole)) { prodPowerStep(power, whole, ln.raw, ln.n, date, null, items, notes); return; }
     if (/no\s*work/i.test(whole)) { notes.push({ n: ln.n, raw: ln.raw, text: 'No work in this block' }); return; }
     // "NOVA RING / 52×64(20×5)=120 NOS 48×57(20×5)=75 NOS" (28 Nov 2026): a client and a family over sizes heads them, and a line of

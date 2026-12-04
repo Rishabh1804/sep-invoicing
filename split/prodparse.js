@@ -1430,7 +1430,7 @@ function prodFromRoll(msg, ctx) {
       var dd = ln.raw.replace(/^[\s\-_=*.•]+/, '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
       if (dd && isoFromDmy(dd[1], dd[2], dd[3])) {
         prodPowerEnd(power, date, items);
-        date = isoFromDmy(dd[1], dd[2], dd[3]); from = null; to = null; hint = null; inProd = false; group = null; family = null;
+        date = ln.iso || isoFromDmy(dd[1], dd[2], dd[3]); from = null; to = null; hint = null; inProd = false; group = null; family = null;
         return;
       }
       if (ln.read === 'Production notes') {
@@ -1472,9 +1472,12 @@ function prodFromRoll(msg, ctx) {
     // A roll's work wrapped by the phone (3 Dec 2026; here made up, "…48×57(20×5)=260 / NOS 44×61(20×5)=380 NOS 40×55(20×5)=150
     // NOS36×50…"): a line that opens with the unit of the line above's last figure gives it back, and a unit written against the next size
     // ("NOS36×50") is cut from it. Three loads had read as parts named "NOS 44X61…", and two loads as one, the first one's count lost.
-    var UNIT_OPEN = /^(nos|pcs|kgs?)\b\s*(?=\S)/i, prevLn = rr.lines[li - 1], nextLn = rr.lines[li + 1];
-    if (prevLn && prevLn.role === 'note' && /\d\s*$/.test(prevLn.raw) && UNIT_OPEN.test(whole)) whole = whole.replace(UNIT_OPEN, '');
-    if (nextLn && nextLn.role === 'note' && /\d\s*$/.test(whole) && UNIT_OPEN.test(nextLn.raw.trim())) whole += ' ' + nextLn.raw.trim().match(UNIT_OPEN)[1];
+    // The unit alone on the line below ("…SLEEVE 300 / NOS") is the same wrap: it is the figure's, and its own line is no part.
+    // A line ending in a clock ("… 9:30") ends in no count and borrows nothing. A unit read off the line below is said (`unitLent`).
+    var UNIT_OPEN = /^(nos|pcs|kgs?)\b\.?\s*/i, prevLn = rr.lines[li - 1], nextLn = rr.lines[li + 1], unitLent = false;
+    var endsCount = function(x) { return /\d\s*$/.test(x) && !/\d\s*:\s*\d{2}\s*$/.test(x); };
+    if (prevLn && prevLn.role === 'note' && endsCount(prevLn.raw) && UNIT_OPEN.test(whole)) { whole = whole.replace(UNIT_OPEN, ''); if (!whole) return; }
+    if (nextLn && nextLn.role === 'note' && endsCount(whole) && UNIT_OPEN.test(nextLn.raw.trim())) { whole += ' ' + nextLn.raw.trim().match(UNIT_OPEN)[1]; unitLent = true; }
     whole = whole.replace(/\b(nos|pcs)(?=\d)/gi, '$1 ');
     if (prodIsPowerLine(whole)) { prodPowerStep(power, whole, ln.raw, ln.n, date, null, items, notes); return; }
     if (/no\s*work/i.test(whole)) { notes.push({ n: ln.n, raw: ln.raw, text: 'No work in this block' }); return; }
@@ -1529,6 +1532,7 @@ function prodFromRoll(msg, ctx) {
     rec.issues.push(lineOwnHint ? { tone: 'amber', code: 'linehint', text: 'Line written before the load: ' + PROD_LINE_LABEL[lineOwnHint] + '. Confirm it.' }
       : hint ? { tone: 'amber', code: 'linehint', text: 'Line read from the header above: ' + PROD_LINE_LABEL[hint] + '. Confirm it.' }
       : { tone: 'amber', code: 'noline', text: 'No line written above this work. Pick the line, or leave it unknown.' });
+    if (unitLent && si === segs.length - 1 && it.qty != null) rec.issues.push({ tone: 'info', code: 'unitbelow', text: 'The unit of ' + it.qty + ' is read from the line below it.' });
     items.push(rec);
     if (it.qty == null && pending) pending.rec = rec;
     }

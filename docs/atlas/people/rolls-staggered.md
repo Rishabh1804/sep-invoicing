@@ -4,7 +4,7 @@ domain: people
 modules: [split/relay.js, split/prodparse.js, split/msgconfirm.js]
 specs: []
 tests: [P294, P295]
-updated: 2026-12-04 (split from people/attendance-rolls; four slips on the rolls of 3 and 4 Dec: P295)
+updated: 2026-12-04 (split from people/attendance-rolls; four slips on the rolls of 3 and 4 Dec, and the QA chain on them: P295)
 ---
 
 The rolls once the shifts were staggered (2 Dec 2026: 6 AM to 2 PM, the 8:30 general shift, 2 PM to 10 PM). The rest of the
@@ -72,12 +72,39 @@ Read on `main` before anything was built; the owner's word to build all four (P2
 - **An early hand the out-time roll does not name** (in before 8:30, no out of their own, no "everyone else left at", not the
   gate): still read out at 5 PM, and now said amber by name with the hours (`relayPlan`, code `earlyout`, drawn on the
   out-time roll's row on Messages, `MC_SAY_ROLL`). One hand on 3 Dec read to 5 PM with nothing said. Only where the day has
-  an out-time roll: an in-time roll alone says nothing.
+  out-times: an in-time roll with none says nothing.
 - **A roll's work wrapped by the phone** ("…=260 / NOS 44×61…=380 NOS 40×55…=150 NOS36×50…", made up): a line that opens with the unit
   of the line above's last figure gives it back, and a unit written against the next size is cut from it (`prodFromRoll`).
-  Three loads had read as parts named "NOS …", and two loads as one, the first one's count lost. A unit alone on its line
-  reads as P293 left it.
+  Three loads had read as parts named "NOS …", and two loads as one, the first one's count lost.
 - **Measured**: the messages of 3 Dec afternoon and 4 Dec on the book of 23 Nov: every hand's mark the same before and after,
   the four slips now read. The specs both topics name (P43 to P294), 93 tests, pass; P295 fails on `main`, all four.
+
+### The QA chain on the four slips (4 Dec 2026)
+
+The owner's word (*"Run the chain"*). Castor (the hands) and Vulcanus (the work) audited; each finding fixed with its test in
+P295 (the five added tests fail on the build before). What it leaves as rules:
+- **The early hand is said on the daily route.** Said only where both rolls came in one paste, it was never said the way the
+  rolls arrive: the in-time roll saved in the morning, the out-time roll pasted at night. `relayPlan` now walks the day's saved
+  marks too (a mark the rolls wrote, in before 8:30, its out not known, not named in this paste), and where the out-time roll
+  was saved first it is said on the in-time roll's row. **An in-time roll that ends with its own out-times** counts as the
+  day's out-times (`hasOut`), not only a roll whose kind is out.
+- **A slipped date is never read onto a day not yet come**: only a day on or up to 2 days before the day sent. **A written
+  day far from the day sent with no such day near** stands as written and is said. The month slip, the far date and the year
+  slip carry the code `dateslip`: the roll's row on Messages says it and the roll waits for its tick (it had come ticked).
+  The wording names the day sent and the day read, never a count of months. **A second day's line inside a slipped roll**
+  ("…/ Sunday", within 3 days of the written date) moves with it, hands and work (`ln.iso`).
+- **A numbered line under WORK that opens EXTRA** ("1) EXTRA 300 NOS") is not an EXTRA of the hands: it had entered the pay pool.
+- **The work**: a unit alone on the line below is the figure's above and makes no part of its own (it had read a part named
+  for the unit, and once lost a load); a line ending in a clock borrows no unit; a unit read from the line below is said on
+  its load (`unitbelow`, info); under WORK, a line with a figure and no clock that reads as a slot only by a word (a client
+  whose name opens with a slot's word, its unit wrapped below) is work, not a shift's heading.
+- **Measured**: the whole chat export (133 rolls, 74 days) on the book of 23 Nov, before and after the fixes: no hand's mark
+  differs; no roll but the one of 4 Dec is said far from its day; the early-hand amber says 34 (25 before).
+- **Left as they are, and why**: the early-hand amber on morning-EXTRA hands the out-time roll does not list is a real
+  question each time; a line that truly opens with a unit word after a line ending in a figure loses that word (no client
+  or part in the book opens so); a count glued to its unit and the next size ("150NOS36×50"), "KG" glued to a size, a
+  full stop after the count.
 - **Not built**: the clock beside a hand's name on the morning's roll (twice the hand was expected then and absent); a client at
-  a line's end heading the next line (a load with no client, 4 Dec); "OS" for NOS.
+  a line's end heading the next line (a load with no client, 4 Dec); "OS" for NOS; **an out-time heading whose clock is on the
+  line below with no names under it** (a Sunday roll: every hand of the morning read to 5 PM, not the clock written; the
+  early-hand amber now says each).

@@ -27,7 +27,8 @@ const STAFF = [
 ];
 
 async function load(page: Page) {
-  await loadAppWithState(page, { ...emptyState(), clients: [{ id: 11, name: 'NOVA CLAMPS PVT. LTD.', billingMode: 'piece', gstType: 'intra', gstin: '', address: '' }],
+  await loadAppWithState(page, { ...emptyState(), clients: [{ id: 11, name: 'NOVA CLAMPS PVT. LTD.', billingMode: 'piece', gstType: 'intra', gstin: '', address: '' },
+    { id: 12, name: 'MORNING STAR FASTENERS', billingMode: 'piece', gstType: 'intra', gstin: '', address: '' }],
     staff: STAFF, attendance: {}, incomingMaterial: noSeedIM() } as unknown as SepState);
 }
 
@@ -47,7 +48,7 @@ test.describe('P295: four slips on the rolls', () => {
     const roll = [`${M.dmy}/ IN TIME`, '---IN TIME 8:30 AM---', '--VAT A 1--', '01) ALFA', '-----WORK-----', 'NOVA CLAMPS RING 180 NOS'];
     const got = await ev(page, `(${PLAN})(${JSON.stringify(wa(D.dmy.replace(/\/(\d\d)$/, '/20$1'), '2:50 pm', roll))})`) as any;
     expect(got.days.map((d: any) => d.iso)).toEqual([D.iso]);
-    const said = got.issues.filter((i: any) => i[0] === 'amber' && /a month from the day it was sent/.test(i[2]));
+    const said = got.issues.filter((i: any) => i[0] === 'amber' && i[1] === 'dateslip' && /is far from the day it was sent/.test(i[2]));
     expect(said.length).toBe(1);
     expect(said[0][2]).toContain(`"${M.dmy}"`);
     // The work under it goes to the day sent too.
@@ -57,11 +58,11 @@ test.describe('P295: four slips on the rolls', () => {
     // Pasted with no WhatsApp line, there is no day sent to set it against: the date written stands.
     const bare = await ev(page, `(${PLAN})(${JSON.stringify(roll.join('\n'))})`) as any;
     expect(bare.days.map((d: any) => d.iso)).toEqual([M.iso]);
-    expect(bare.issues.some((i: any) => /a month from the day it was sent/.test(i[2]))).toBe(false);
+    expect(bare.issues.some((i: any) => i[1] === 'dateslip')).toBe(false);
     // A day written within the month of the day sent is read as written, as before.
     const near = await ev(page, `(${PLAN})(${JSON.stringify(wa(D.dmy.replace(/\/(\d\d)$/, '/20$1'), '2:50 pm', [`${D.dmy}/ IN TIME`].concat(roll.slice(1))))})`) as any;
     expect(near.days.map((d: any) => d.iso)).toEqual([D.iso]);
-    expect(near.issues.some((i: any) => /a month from/.test(i[2]))).toBe(false);
+    expect(near.issues.some((i: any) => i[1] === 'dateslip')).toBe(false);
   });
 
   test('an EXTRA numbered like a hand is the EXTRA of its block, and said', async ({ page }) => {
@@ -109,5 +110,95 @@ test.describe('P295: four slips on the rolls', () => {
       ['RING 30X45(20X5)', 170, 'NOS', false],
     ]);
     expect(got[0].items.every((i: any) => i[1] === 11)).toBe(true);
+  });
+
+  // The QA chain of 4 Dec 2026 (Castor, Vulcanus): each finding's test.
+  const ON = D.dmy.replace(/\/(\d\d)$/, '/20$1');
+  const OPEN = `function(t) { var ing = msgIngest(relaySplit(t), 'paste'), recs = ing.added.map(function(x) { return typeof x === 'string' ? msgById(x) : x; });
+    var scrim = mcOpen({ ids: recs.map(function(r) { return r.id; }) });
+    return { rows: _mc.list.map(function(r) { return [r.kind, r.def, r.ambers]; }), drawn: Array.prototype.map.call(scrim.querySelectorAll('[data-mc-amber]'), function(e) { return e.textContent; }) }; }`;
+  const SAVE = `function(t) { var msgs = relaySplit(t); var rv = { text: t, msgs: msgs, choices: {} }; relayApplyPlan(rv, relayPlan(rv)); }`;
+  const IN6 = [`${D.dmy}/ IN TIME`, '---6:00AM---', '--VAT A 1--', '1) ALFA', '2) BRAVO', '---IN TIME 8:30 AM---', '--VAT A 2--', '01) DELTA'];
+  const OUT2 = [`${D.dmy}/ OUT TIME`, '---2:00 PM---', '1) BRAVO', '---OUT TIME 5:00 PM---', '03) DELTA'];
+
+  test('the early hand is said on the daily route: the in-time roll saved, the out-time roll pasted after it, and the other way about', async ({ page }) => {
+    await load(page);
+    const day = await ev(page, `formatDate(${JSON.stringify(D.iso)})`);
+    const say = `Alfa Oraon came in at 6 AM on ${day} and the out-time roll does not name them: read as out at 5 PM, 11 hours. If they left with an earlier block, correct the day.`;
+    await ev(page, `(${SAVE})(${JSON.stringify(wa(ON, '10:30 am', IN6))})`);
+    expect(await ev(page, `S.attendance[${JSON.stringify(D.iso)}].marks[1].hours`)).toBe(11);
+    const later = await ev(page, `(${OPEN})(${JSON.stringify(wa(ON, '9:30 pm', OUT2))})`) as any;
+    expect(later.rows).toEqual([['out', false, [say]]]);
+    expect(later.drawn).toEqual([say]);
+    // The out-time roll saved first, the in-time roll after it: said on the in-time roll's row.
+    await page.reload();
+    await page.waitForSelector('body.inv-booted', { state: 'attached' });
+    await load(page);
+    await ev(page, `(${SAVE})(${JSON.stringify(wa(ON, '9:30 pm', OUT2))})`);
+    const after = await ev(page, `(${OPEN})(${JSON.stringify(wa(ON, '10:30 am', IN6))})`) as any;
+    expect(after.rows).toEqual([['in', false, [say]]]);
+  });
+
+  test('an in-time roll that ends with its own out-times says its early hand too', async ({ page }) => {
+    await load(page);
+    const lines = IN6.concat(['--OUT TIME-2:00 PM--', '01) BRAVO', '---OUT TIME 5:00 PM---', '02) DELTA']);
+    const got = await ev(page, `(${PLAN})(${JSON.stringify(wa(ON, '2:50 pm', lines))})`) as any;
+    expect(got.days[0].rows).toEqual([['Alfa', 'P', 360, 1020, 11], ['Bravo', 'P', 360, 840, 8], ['Delta', 'P', 510, 1020, 8]]);
+    expect(got.issues.filter((i: any) => i[1] === 'earlyout').length).toBe(1);
+  });
+
+  test('a slipped date is never read onto a day not yet come; a far date with no day near is said; a second day\'s line moves with the roll; the roll waits for its tick', async ({ page }) => {
+    await load(page);
+    // The day after the day sent, written a month back (two, where that month lacks the day): the nearest such day is tomorrow.
+    const next = new Date(sent.getFullYear(), sent.getMonth(), sent.getDate() + 1);
+    let far = new Date(next.getFullYear(), next.getMonth() - 1, next.getDate());
+    if (far.getDate() !== next.getDate()) far = new Date(next.getFullYear(), next.getMonth() - 2, next.getDate());
+    const F = dmyOf(far);
+    const ahead = await ev(page, `(${PLAN})(${JSON.stringify(wa(ON, '2:50 pm', [`${F.dmy}/ IN TIME`, '---IN TIME 8:30 AM---', '01) ALFA']))})`) as any;
+    expect(ahead.days.map((d: any) => d.iso)).toEqual([F.iso]);
+    const farSaid = ahead.issues.filter((i: any) => i[1] === 'dateslip');
+    expect(farSaid.length).toBe(1);
+    expect(farSaid[0][2]).toContain('read as written');
+    // A second day's line in the slipped month goes with the roll's day.
+    const prev = dmyOf(new Date(sent.getFullYear(), sent.getMonth() - 1, sent.getDate() - 1));
+    const prevRead = dmyOf(new Date(sent.getFullYear(), sent.getMonth(), sent.getDate() - 1));
+    const two = [`${M.dmy}/ IN TIME`, '---IN TIME 8:30 AM---', '01) ALFA', `${prev.dmy}/ Sunday`, '---IN TIME 8:30 AM---', '01) DELTA', '-----WORK-----', 'NOVA CLAMPS RING 90 NOS'];
+    const got = await ev(page, `(${PLAN})(${JSON.stringify(wa(ON, '2:50 pm', two))})`) as any;
+    expect(got.days.map((d: any) => d.iso)).toEqual([prevRead.iso, D.iso]);
+    const work = await ev(page, `(${WORK})(${JSON.stringify(wa(ON, '2:50 pm', two))})`) as any;
+    expect(work[0].items.map((i: any) => i[0])).toEqual([prevRead.iso]);
+    // On Messages the slipped roll says its date on its row and is not ticked.
+    const mc = await ev(page, `(${OPEN})(${JSON.stringify(wa(ON, '2:50 pm', [`${M.dmy}/ IN TIME`, '---IN TIME 8:30 AM---', '01) ALFA']))})`) as any;
+    expect(mc.rows.length).toBe(1);
+    expect(mc.rows[0][1]).toBe(false);
+    expect(mc.rows[0][2].length).toBe(1);
+    expect(mc.rows[0][2][0]).toContain('is far from the day it was sent');
+  });
+
+  test('a numbered line under WORK that opens EXTRA is no EXTRA of the hands', async ({ page }) => {
+    await load(page);
+    const lines = [`${D.dmy}/ OUT TIME`, '---OUT TIME 5:00 PM---', '01) ALFA', '-----WORK-----', '1) EXTRA 300 NOS'];
+    const got = await ev(page, `(${PLAN})(${JSON.stringify(wa(ON, '9:35 pm', lines))})`) as any;
+    expect(got.days[0].extras).toEqual([]);
+  });
+
+  test('the unit alone on the line below, a kg wrap, a clock at a line\'s end, and a work line that opens with a slot\'s word', async ({ page }) => {
+    await load(page);
+    const roll = (work: string[]) => wa(ON, '9:35 pm', [`${D.dmy}/ OUT TIME`, '---OUT TIME 5:00 PM---', '01) ALFA', '-----WORK----'].concat(work));
+    const items = async (work: string[]) => ((await ev(page, `(${WORK})(${JSON.stringify(roll(work))})`)) as any)[0].items.map((i: any) => [i[1], i[2], i[3], i[4]]);
+    // The unit alone under the last figure: its load keeps the unit, and no part named for the unit is read.
+    expect(await items(['NOVA CLAMPS RING 240 NOS SLEEVE 300 ', 'NOS'])).toEqual([[11, 'RING', 240, 'NOS'], [11, 'SLEEVE', 300, 'NOS']]);
+    // Weight wraps as count does.
+    expect(await items(['NOVA CLAMPS BOLT 45', 'KG NOVA CLAMPS STUD 30 KG'])).toEqual([[11, 'BOLT', 45, 'KG'], [11, 'STUD', 30, 'KG']]);
+    // A figure that has its unit takes none from the line below.
+    expect((await items(['NOVA CLAMPS RING 240 NOS', 'KG NOVA CLAMPS STUD 30 KG']))[0]).toEqual([11, 'RING', 240, 'NOS']);
+    // A line ending in a clock ends in no count: nothing is borrowed, and no load is made of the clock.
+    const clock = await items(['NOVA CLAMPS BOLT 150 KG 9:30', 'PCS NOVA CLAMPS STUD 500']);
+    expect(clock.some((r: any) => r[2] === 30)).toBe(false);
+    // The unit read from the line below is said on its load.
+    const said = await ev(page, `(function(t) { return parseProdPaste(t, prodCtx()).filter(function(m) { return m.kind === 'roll'; })[0].read.items.map(function(i) { return i.issues.filter(function(x) { return x.code === 'unitbelow'; }).map(function(x) { return x.text; }); }); })(${JSON.stringify(roll(['NOVA CLAMPS RING 240 NOS SLEEVE 300 ', 'NOS']))})`) as any;
+    expect(said).toEqual([[], ['The unit of 300 is read from the line below it.']]);
+    // A client whose name opens with a slot's word, its unit wrapped: work, not the heading of a shift.
+    expect(await items(['NOVA CLAMPS RING 100 NOS', 'MORNING STAR 14 CD 310', 'NOS NOVA CLAMPS SLEEVE 250 NOS'])).toEqual([[11, 'RING', 100, 'NOS'], [12, '14 CD', 310, 'NOS'], [11, 'SLEEVE', 250, 'NOS']]);
   });
 });

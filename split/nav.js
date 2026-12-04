@@ -463,7 +463,10 @@ window.addEventListener('popstate', function(e) {
   if (_navIgnore) { _navIgnore--; navBarDraw(); return; }
   if (dir < 0 && navLayerOpen()) { navCloseLayer().then(navSoon); return; }
   // Leaving a shut layer's entry for the place it was over: that place is where the app already is, so go on.
-  if (left && left.skip && !st.skip && !st.layer && navKey(st.loc) === navKey(navLoc()) && st.idx > 0) { history.go(dir); return; }
+  // The entry of a layer that has just shut is one too, though not yet marked (navSync marks it a moment after the layer closes):
+  // Back pressed inside that moment was spent leaving it, and the app stayed where it was (P139's last step, red on CI and
+  // about one run in three in the sandbox, 4 Dec 2026).
+  if (left && (left.skip || (left.layer && !navLayerOpen())) && !st.skip && !st.layer && navKey(st.loc) === navKey(navLoc()) && st.idx > 0) { history.go(dir); return; }
   if (st.skip || st.layer) {
     // A layer already shut: pass over it, the way the move was going. Where there is nothing further that way the browser
     // sends no popstate, and after a moment the app arrives here instead. That fallback fires only if nothing has moved

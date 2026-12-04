@@ -98,11 +98,15 @@ P295 (the five added tests fail on the build before). What it leaves as rules:
   for the unit, and once lost a load); a line ending in a clock borrows no unit; a unit read from the line below is said on
   its load (`unitbelow`, info); under WORK, a line with a figure and no clock that reads as a slot only by a word (a client
   whose name opens with a slot's word, its unit wrapped below) is work, not a shift's heading.
+- **Cipher's pass, three amendments** (each in P295's last test): a line the supervisor ruled ("---NIGHT 10 TO 6---") after the
+  work is a heading still (the guard above had read its hands on the 8:30 shift); an in-time roll's own "Out time 5:00 PM
+  ALL" is everyone's out (`restOut`), so nobody is asked about; the early hand read off the saved marks is said once, on
+  the day's first out-time roll, not again on the evening's. A second day's line never moves past the day sent.
 - **Measured**: the whole chat export (133 rolls, 74 days) on the book of 23 Nov, before and after the fixes: no hand's mark
-  differs; no roll but the one of 4 Dec is said far from its day; the early-hand amber says 34 (25 before).
+  differs; no roll but the one of 4 Dec is said far from its day; the early-hand amber says 33 (25 before).
 - **Left as they are, and why**: the early-hand amber on morning-EXTRA hands the out-time roll does not list is a real
   question each time; a line that truly opens with a unit word after a line ending in a figure loses that word (no client
-  or part in the book opens so); a count glued to its unit and the next size ("150NOS36×50"), "KG" glued to a size, a
+  or part in the book opens so); "5:00 PM ALL" as a line under an out-time roll's names is a note, not everyone's out; a count glued to its unit and the next size ("150NOS36×50"), "KG" glued to a size, a
   full stop after the count.
 - **Not built**: the clock beside a hand's name on the morning's roll (twice the hand was expected then and absent); a client at
   a line's end heading the next line (a load with no client, 4 Dec); "OS" for NOS; **an out-time heading whose clock is on the

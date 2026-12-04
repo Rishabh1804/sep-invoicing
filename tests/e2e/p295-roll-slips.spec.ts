@@ -194,11 +194,32 @@ test.describe('P295: four slips on the rolls', () => {
     expect((await items(['NOVA CLAMPS RING 240 NOS', 'KG NOVA CLAMPS STUD 30 KG']))[0]).toEqual([11, 'RING', 240, 'NOS']);
     // A line ending in a clock ends in no count: nothing is borrowed, and no load is made of the clock.
     const clock = await items(['NOVA CLAMPS BOLT 150 KG 9:30', 'PCS NOVA CLAMPS STUD 500']);
+    expect(clock[0]).toEqual([11, 'BOLT', 150, 'KG']);
     expect(clock.some((r: any) => r[2] === 30)).toBe(false);
     // The unit read from the line below is said on its load.
     const said = await ev(page, `(function(t) { return parseProdPaste(t, prodCtx()).filter(function(m) { return m.kind === 'roll'; })[0].read.items.map(function(i) { return i.issues.filter(function(x) { return x.code === 'unitbelow'; }).map(function(x) { return x.text; }); }); })(${JSON.stringify(roll(['NOVA CLAMPS RING 240 NOS SLEEVE 300 ', 'NOS']))})`) as any;
     expect(said).toEqual([[], ['The unit of 300 is read from the line below it.']]);
     // A client whose name opens with a slot's word, its unit wrapped: work, not the heading of a shift.
     expect(await items(['NOVA CLAMPS RING 100 NOS', 'MORNING STAR 14 CD 310', 'NOS NOVA CLAMPS SLEEVE 250 NOS'])).toEqual([[11, 'RING', 100, 'NOS'], [12, '14 CD', 310, 'NOS'], [11, 'SLEEVE', 250, 'NOS']]);
+  });
+
+  test('Cipher\'s three: a ruled night heading under WORK heads its hands; "Out time 5 PM ALL" is everyone\'s out; the early hand is said once', async ({ page }) => {
+    await load(page);
+    // A heading the supervisor ruled, a figure in it and no AM or PM, after the work: a heading still, its hands on the night.
+    const night = [`${D.dmy}/ OUT TIME`, '---OUT TIME 5:00 PM---', '01) ALFA', '-----WORK-----', 'NOVA CLAMPS RING 90 NOS', '---NIGHT 10 TO 6---', '01) DELTA'];
+    const n = await ev(page, `(${PLAN})(${JSON.stringify(wa(ON, '9:35 pm', night))})`) as any;
+    const delta = n.days[0].rows.find((r: any) => r[0] === 'Delta');
+    expect(delta[2]).toBeGreaterThanOrEqual(1200);   // in from the evening, never the 8:30 shift
+    const nw = await ev(page, `(${WORK})(${JSON.stringify(wa(ON, '9:35 pm', night))})`) as any;
+    expect(nw[0].items.map((i: any) => [i[2], i[3]])).toEqual([['RING', 90]]);
+    // The in-time roll's own out-time says ALL: nobody is asked about.
+    const all = await ev(page, `(${PLAN})(${JSON.stringify(wa(ON, '2:50 pm', IN6.concat(['OUT TIME 5:00 PM ALL......'])))})`) as any;
+    expect(all.issues.some((i: any) => i[1] === 'earlyout')).toBe(false);
+    expect(all.days[0].rows[0]).toEqual(['Alfa', 'P', 360, 1020, 11]);
+    // In-time roll saved, out-time roll saved (said there), then the evening's out-time roll: not said again.
+    await ev(page, `(${SAVE})(${JSON.stringify(wa(ON, '10:30 am', IN6))})`);
+    await ev(page, `(${SAVE})(${JSON.stringify(wa(ON, '5:30 pm', OUT2))})`);
+    const third = await ev(page, `(${OPEN})(${JSON.stringify(wa(ON, '10:05 pm', [`${D.dmy}/ OUT TIME`, '---OUT TIME 10:00 PM---', '01) DELTA']))})`) as any;
+    expect(third.rows).toEqual([['out', true, []]]);
   });
 });

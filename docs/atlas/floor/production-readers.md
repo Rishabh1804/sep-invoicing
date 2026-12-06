@@ -3,8 +3,8 @@ subject: "Production readers: slots as text, the barrel list, the night block"
 domain: floor
 modules: [split/prodparse.js]
 specs: []
-tests: [P189, P220, P222, P264, P277, P289, P291, P292, P293, P294]
-updated: 2026-12-03 (a late in-time heading and a roll's work: P294); 2026-12-02 (the barrel's part ends at a vat's heading, a clock written before the client, a load with no unit at a line's end, what is not read said: P293; the vats' pickling and the barrel's out and in in one message, an out written alone, a second client mid-line, a new line's time starting afresh, two figures in one unit: P292); 2026-12-01 (a gauge written with +: P291); 2026-11-30 (a line sent alone, a load arrived and waiting, a load sent again said amber, a clock with no colon, a long dash run: P289); 2026-11-28 (a line before or after the clock, a roll's work, a time sent alone, the loads a first reading missed: P289); 2026-11-27 (a line under each load, loads with no time, the night's work: P289); 2026-11-26 (the pickling hand's times over their loads; the supervisor's day on the lines, the barrel's out and in: P289); 2026-11-25 (the readers set against the owner's export: P289); 2026-11-17 (the day a line was taught is the device's day, written as a date: P277)
+tests: [P189, P220, P222, P264, P277, P289, P291, P292, P293, P294, P295]
+updated: 2026-12-04 (a roll's work wrapped by the phone: P295, in people/rolls-staggered); 2026-12-03 (a late in-time heading and a roll's work: P294); 2026-12-02 (the barrel's part ends at a vat's heading, a clock written before the client, a load with no unit at a line's end, what is not read said: P293; the vats' pickling and the barrel's out and in in one message, an out written alone, a second client mid-line, a new line's time starting afresh, two figures in one unit: P292); 2026-12-01 (a gauge written with +: P291); 2026-11-30 (a line sent alone, a load arrived and waiting, a load sent again said amber, a clock with no colon, a long dash run: P289); 2026-11-28 (a line before or after the clock, a roll's work, a time sent alone, the loads a first reading missed: P289); 2026-11-27 (a line under each load, loads with no time, the night's work: P289); 2026-11-26 (the pickling hand's times over their loads; the supervisor's day on the lines, the barrel's out and in: P289); 2026-11-25 (the readers set against the owner's export: P289); 2026-11-17 (the day a line was taught is the device's day, written as a date: P277)
 ---
 
 ### Production typed as text, a slot a line
@@ -234,3 +234,4 @@ shapes read wrong now read as corrected (P289; every example below is made up):
   book of 23 Nov: seven loads in five messages (two rolls' second loads, 9 Oct and 4 Nov; an 8 Oct roll's two loads written after
   their line, "VAT 2---…"; three 20 Nov pickling loads). A line written before a load in a roll's work is that load's line, never part
   of its name (`prodFromRoll`).
+A roll's work wrapped by the phone, and a roll dated a month off: [people/rolls-staggered](../people/rolls-staggered.md).

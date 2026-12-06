@@ -279,4 +279,18 @@ test.describe('P139: search on the phone', () => {
     console.log(`P139 timings on a real-sized book (${t.n} entries): index ${f(t.builds)}, a query ${f(t.queries)}`);
     expect(t.n).toBeGreaterThan(4000);
   });
+
+  test('Back pressed in the moment a shut layer is not yet marked passes over its step (the race held open)', async ({ page }) => {
+    await loadAppWithState(page, searchBook());
+    await switchTab(page, 'pageIM');
+    await switchTab(page, 'pageRegister');
+    await openSearch(page);
+    // Hold the marking (navSync) across the close and the Back: the race P139 lost by chance on CI, forced every run.
+    await page.evaluate(() => { const w = window as any; w._navHold++;
+      (document.querySelector('.inv-scrim-dialog .inv-dialog-close') as HTMLElement).click(); });
+    await expect(page.locator('[data-search]')).toHaveCount(0);
+    await page.evaluate(() => new Promise<void>(r => { addEventListener('popstate', () => r(), { once: true }); history.back(); }));
+    await page.evaluate(() => { const w = window as any; w._navHold--; w.navSoon(); });
+    await expect(page.locator('#pageIM')).toHaveClass(/inv-page-active/);
+  });
 });

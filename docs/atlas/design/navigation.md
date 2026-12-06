@@ -3,8 +3,8 @@ subject: "Navigation: addresses, the trail, long lists, list and pane"
 domain: design
 modules: [split/nav.js]
 specs: [docs/UX_OVERHAUL_2.md]
-tests: [P55, P80, P100, P101, P103, P147, P153, P269, P270, P276]
-updated: 2026-11-17 (Backspace and the single keys read one rule for typing, P276; a form's own way out is a step back, P269; P270)
+tests: [P55, P80, P100, P101, P103, P139, P147, P153, P269, P270, P276]
+updated: 2026-12-06 (P139's race held open by a test, both layouts); 2026-12-04 (Back in the moment after a layer shuts: P139); 2026-11-17 (Backspace and the single keys read one rule for typing, P276; a form's own way out is a step back, P269; P270)
 ---
 
 **Every screen has an address, and one trail goes back** (UX overhaul 2, step 1; owner, 28 Sep 2026: *"Backspace goes back
@@ -23,6 +23,10 @@ the app from anywhere. `nav.js`:
 - **A layer is one step over the screen**: a dialog, the More sheet, a print preview. Back closes the top one; a dialog
   holding typed work asks first (`dialogLeaveOk`), Settings asks its own way (`closeSettings`). Shut any other way, its
   step is marked `skip` and back passes over it.
+  **Back in the moment after a layer shuts** (its step not yet marked shut, which `navSync` does a tick later) passes over that
+  step as over a marked one: it had been spent leaving the layer and the app stayed (P139's last step, red on CI twice
+  and about one run in three in the sandbox, on `main` too; fixed with #225, 4 Dec 2026). A test in each layout holds the marking off across the close and
+  the Back, so the race is lost every run, not by chance (Cipher's pass, 6 Dec 2026).
 - **Backspace, and every single key the app takes, read one rule for "typing"** (`navTyping`, nav.js; P276, 17 Nov 2026). A
   text-like field (text, number, date, time, search, tel and the rest), a textarea, a select and anything editable keep their
   keys, in a dialog as on a screen; a checkbox, a radio, a button, a range and the page do not, so Backspace goes back from

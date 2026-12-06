@@ -3,8 +3,8 @@ subject: "WhatsApp messages, photos and the Tata release read by Claude"
 domain: platform
 modules: [split/msgconfirm.js, split/msgprofile.js, split/msgstore.js, split/msgview.js, split/photoread.js, split/scanner.js, split/tatarelease.js, split/wazip.js]
 specs: [docs/MESSAGES.md]
-tests: [P253, P256, P257, P263, P288, P289, P291, P292, P293, P294]
-updated: 2026-12-03 (what the rolls together say of a hand, said on the roll's row: P294); 2026-12-02 (a guessed unit and an unread size said on the confirm row: P293; two figures in one unit said on the confirm row: P292); 2026-12-01 (messages copied on the phone, no year: P291); 2026-11-30 (a line sent alone, a load sent again, all out, a day off: P289); 2026-11-28 (a roll's work saved with it, a pickling time sent alone: P289); 2026-11-25 (the stock in a roll saved with it, a power back on its own: P289); 2026-11-23 (a coded sheet photographed again replaces its earlier reading, P288); 2026-11-11 (moved verbatim from CLAUDE.md)
+tests: [P253, P256, P257, P263, P288, P289, P291, P292, P293, P294, P295]
+updated: 2026-12-04 (an early hand and a roll's date said on the roll's row: P295); 2026-12-03 (what the rolls together say of a hand, said on the roll's row: P294); 2026-12-02 (a guessed unit and an unread size said on the confirm row: P293; two figures in one unit said on the confirm row: P292); 2026-12-01 (messages copied on the phone, no year: P291); 2026-11-30 (a line sent alone, a load sent again, all out, a day off: P289); 2026-11-28 (a roll's work saved with it, a pickling time sent alone: P289); 2026-11-25 (the stock in a roll saved with it, a power back on its own: P289); 2026-11-23 (a coded sheet photographed again replaces its earlier reading, P288); 2026-11-11 (moved verbatim from CLAUDE.md)
 ---
 
 ### WhatsApp messages: kept, read, confirmed
@@ -64,8 +64,9 @@ the last message of each kind the book holds). P253–P256.
   it, and a roll whose work held one came ticked. P293. **What the rolls together say of a hand** (3 Dec 2026, `MC_SAY_ROLL`,
   `mcReadAll`): absent on the out-time roll against a present on the in-time roll, a late hand with no out-time, a late
   in-time against a morning's. These come from the day's rolls together and the day as saved (`relayPlan`), not from one
-  roll's reading, and were drawn nowhere here: the roll's row says them and the roll waits for its tick. P294
-  ([people/attendance-rolls](../people/attendance-rolls.md)).
+  roll's reading, and were drawn nowhere here: the roll's row says them and the roll waits for its tick. P294. An early hand the
+  out-time roll does not name (`earlyout`) and a roll's date read off the day written, or far from the day sent (`dateslip`),
+  are said the same way (4 Dec 2026, P295; [people/rolls-staggered](../people/rolls-staggered.md)).
 - **The work written into a roll** (28 Nov 2026; `mcRollWork`) is read as Production reads a pasted roll, said on the roll's row
   (*Work: N loads, saved with the roll*) and saved with it; a load with a question leaves the work to its review, the roll saved, said
   once on the done screen (`data-mc-work-left`). It had never been saved from here. **A pickling time sent alone** ("Pickling time

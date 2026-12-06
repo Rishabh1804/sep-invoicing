@@ -82,7 +82,7 @@ Each `split/*.js` module and the topic that owns it. The owner is the topic that
 | `split/qr.js` | [floor/workers-and-plant](floor/workers-and-plant.md) |
 | `split/quality-cert.js` | [billing/quality-certificates](billing/quality-certificates.md) |
 | `split/quote.js` | [billing/quotations-and-prospects](billing/quotations-and-prospects.md) |
-| `split/relay.js` | [people/attendance-rolls](people/attendance-rolls.md) |
+| `split/relay.js` | [people/attendance-rolls](people/attendance-rolls.md); also [people/rolls-staggered](people/rolls-staggered.md) |
 | `split/remoteprint.js` | [platform/office-printing](platform/office-printing.md) |
 | `split/report.js` | [insight/reports](insight/reports.md) |
 | `split/scanner.js` | [platform/messages-and-photos](platform/messages-and-photos.md) |

@@ -343,7 +343,7 @@ function renderRegisterToolbar() {
     uiToolbarMoreHtml([{ label: 'Credit notes', action: 'invCnList', badge: cnCount ? { n: cnCount, tone: 'neutral' } : null },
       { label: 'Number audit', action: 'invShowNumberAudit', attrs: ' id="regNumberAudit"', badge: unaccounted ? { n: unaccounted, tone: 'warning' } : null },
       { label: 'Sales register CSV', action: 'invExportSales' }, { label: 'Sales register PDF', action: 'invPrintSalesRegister' },
-      { label: 'GSTR-1 CSV', action: 'invExportGstr1' }, { label: 'Bulk mark filed', action: 'invBulkMarkFiled' }], { icon: phone }) + '</div>' +
+      { label: 'GSTR-1 CSV', action: 'invExportGstr1' }, { label: 'Print all not printed', action: 'invRegPrintNotPrinted' }, { label: 'Bulk mark filed', action: 'invBulkMarkFiled' }], { icon: phone }) + '</div>' +
     uiTokensHtml([{ key: 'Client', value: client ? client.name : '', action: 'invRegFilterClear', attrs: ' data-clear="client"' },
       { key: 'Month', value: regFilter.month && !rangeActive ? imMonthLabel(regFilter.month) : '', action: 'invRegFilterClear', attrs: ' data-clear="month"' },
       { key: 'State', value: st ? (st === 'cancelled' ? 'Cancelled' : INV_STATE_LABELS[st] || st) : '', action: 'invRegFilterClear', attrs: ' data-clear="state"' },
@@ -674,11 +674,12 @@ function _renderRegSelBar() {
   if (ids.length === 0 || (!_isDesktop && !_regSelectMode)) { bar.innerHTML = ''; return; }
 
   // Determine what state transitions are available
-  var canPrint = 0, canDispatch = 0, canDeliver = 0, canFile = 0, taxable = 0;
+  var canPrint = 0, canDispatch = 0, canDeliver = 0, canFile = 0, taxable = 0, live = 0;
   ids.forEach(function(id) {
     var inv = S.invoices.find(function(i) { return i.id === id; });
     if (!inv || inv.status !== 'active') return;
     taxable += inv.taxableValue || 0;
+    live++;
     var st = getInvState(inv);
     if (st === 'created') canPrint++;
     if (st === 'created' || st === 'printed') canDispatch++;
@@ -693,6 +694,7 @@ function _renderRegSelBar() {
     return '<button class="inv-btn inv-btn-secondary inv-btn-sm" data-action="' + action + '"' + (extra || '') + '>' + label + '</button>';
   };
   var btns = '';
+  if (live > 0) btns += b('invRegBulkPrint', 'Print (' + live + ')');
   if (canPrint > 0) btns += b('invRegBulkState', 'Printed (' + canPrint + ')', ' data-state="printed"');
   if (canDispatch > 0) btns += b('invRegBulkState', 'Dispatch (' + canDispatch + ')', ' data-state="dispatched"');
   if (canDeliver > 0) btns += b('invRegBulkState', 'Deliver (' + canDeliver + ')', ' data-state="delivered"');

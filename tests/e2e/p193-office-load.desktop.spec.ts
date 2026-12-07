@@ -28,7 +28,7 @@ test.describe('P193: Office in one look (desktop)', () => {
       // No Filter button, no Select (the rows carry their boxes), no tokens: the filters are on the row.
       await expect(page.locator(bar + ' [data-action="invTbFilter"], ' + bar + ' [data-action="invRegToggleSelect"]')).toHaveCount(0);
       await expect(page.locator('#pageRegister .inv-tokens')).toHaveCount(0);
-      expect(await toolbarMoreLabels(page)).toEqual(['Credit notes', 'Number audit', 'Sales register CSV', 'Sales register PDF', 'GSTR-1 CSV', 'Bulk mark filed']);
+      expect(await toolbarMoreLabels(page)).toEqual(['Credit notes', 'Number audit', 'Sales register CSV', 'Sales register PDF', 'GSTR-1 CSV', 'Print all not printed', 'Bulk mark filed']);
       // The range: its own dialog; the button says the range in use, and the verdict's screen names it.
       await page.locator(bar + ' [data-reg-range]').click();
       const dlg = page.locator('[data-reg-range-dialog]');

@@ -47,7 +47,7 @@ var MOVE_CARRY_LS = [
   'sep_inv_view_prefs', 'sep_inv_settings_ui', 'sep_inv_fin_tab', 'sep_inv_fin_range', 'sep_inv_power_tab', 'sep_inv_prod_tab',
   'sep_inv_stats_tab', 'sep_inv_stats_table', 'sep_inv_kb_tab', 'sep_inv_kb_recent', 'sep_inv_kb_desk', 'sep_inv_planner_view',
   'sep_inv_att_day_as', 'sep_inv_stock_by', 'sep_inv_search_recent', 'sep_inv_report', 'sep_inv_pointers', 'sep_inv_todo_seen',
-  'sep_inv_last_export', 'sep_inv_tata_read', 'sep_inv_claude_spent', 'sep_inv_claude_nofallback', 'sep_inv_err_off'
+  'sep_inv_last_export', 'sep_inv_tata_read', 'sep_inv_claude_spent', 'sep_inv_claude_nofallback', 'sep_inv_err_off', 'sep_inv_print_copies'
 ];
 // The keys cross in a field of their own and are written through their setters (the token locked again on arrival).
 var MOVE_CARRY_KEYS = ['sep_inv_github_token', 'sep_inv_github_token_enc', 'sep_inv_claude_key', 'sep_inv_metals_key'];

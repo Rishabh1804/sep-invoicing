@@ -220,6 +220,7 @@ async function prtSend() {
   var title = String(document.title || 'Document').slice(0, 120);
   var id = new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0, 14) + '-' + Math.random().toString(36).slice(2, 7);
   var invId = typeof _printInvId !== 'undefined' ? _printInvId : null;
+  var invIds = typeof _printInvIds !== 'undefined' && _printInvIds ? _printInvIds.slice() : null;   // a bulk preview (print.js)
   // What another ID needs to open it from the queue (print.js printNeed; prtlight.js prtJobOpens). None said: the owner's.
   var job = { kind: 'sep-print', v: 1, id: id, title: title, html: html, sentAt: Date.now(), sentBy: prtSenderName(),
     build: typeof APP_BUILD !== 'undefined' ? APP_BUILD : '', need: typeof _printNeed !== 'undefined' ? _printNeed : null };
@@ -239,7 +240,7 @@ async function prtSend() {
   // A job taken off the queue to print here and sent again is back on the queue: nothing to ask when its preview closes.
   if (typeof _prtHere !== 'undefined' && _prtHere) _prtHere.job = null;
   var l = prtSent();
-  l.unshift({ id: id, title: title, at: job.sentAt, invId: invId, state: 'waiting' });
+  l.unshift({ id: id, title: title, at: job.sentAt, invId: invId, invIds: invIds, state: 'waiting' });
   prtSentSave(l);
   showToast('Sent to ' + prtName() + ': it prints when the print station takes it', 'success');
   prtSentArm();
@@ -263,10 +264,13 @@ async function prtSentCheck() {
   prtSentSave(l);
   printed.forEach(function(j) {
     // As Print marks a Created invoice Printed (print.js), the job taken marks it, on the device that sent it.
-    var inv = j.invId && S.invoices.find(function(i) { return i.id === j.invId; });
-    if (inv && inv.status !== 'cancelled' && getInvState(inv) === 'created' && (typeof grdCan !== 'function' || grdCan('billing'))) {
-      invSetState(inv, 'printed'); saveState(); if (typeof invStateShown === 'function') invStateShown(inv.id);
-    }
+    // A bulk job marks each of its invoices (print.js showPrintPreviewMany).
+    (Array.isArray(j.invIds) ? j.invIds : [j.invId]).forEach(function(invId) {
+      var inv = invId && S.invoices.find(function(i) { return i.id === invId; });
+      if (inv && inv.status !== 'cancelled' && getInvState(inv) === 'created' && (typeof grdCan !== 'function' || grdCan('billing'))) {
+        invSetState(inv, 'printed'); saveState(); if (typeof invStateShown === 'function') invStateShown(inv.id);
+      }
+    });
   });
   showToast(printed.length === 1 ? 'Printed at the office: ' + printed[0].title : printed.length + ' documents printed at the office', 'success');
   prtRefreshSection();

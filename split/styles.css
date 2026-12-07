@@ -488,6 +488,12 @@ body:not(.inv-booted) { pointer-events: none; }
 }
 .inv-print-toolbar-btn:active { opacity: 0.7; }
 .inv-print-toolbar-btn svg { width: 20px; height: 20px; flex-shrink: 0; }
+/* A bulk preview chooses its copies (print.js showPrintPreviewMany): a row of its own under the bar's buttons, so a phone's
+   bar keeps Back and Print where they are. A copy left out is struck through. */
+.inv-print-toolbar:has(.inv-print-copies:not(.inv-hidden)) { flex-wrap: wrap; height: auto; min-height: var(--bar-h); padding-block: var(--sp-4); }
+.inv-print-copies { display: flex; justify-content: center; gap: var(--sp-4); flex-basis: 100%; order: 9; }
+.inv-print-copy[aria-pressed="true"] { background-color: color-mix(in oklab, var(--on-accent) 18%, transparent); }
+.inv-print-copy[aria-pressed="false"] { opacity: 0.6; text-decoration: line-through; }
 .inv-print-body { padding: var(--sp-8); }
 /* Every document in the preview is laid out at its paper width and scaled to the screen as a whole
    (printFit(), print.js), so what is seen is what prints, on a phone as on the desktop. */

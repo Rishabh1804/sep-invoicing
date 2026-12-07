@@ -26,6 +26,7 @@ const g = (page: Page, js: string) => page.evaluate(src => (0, eval)(src), js);
 // Each function that opens the print view, and what it says another ID needs: the same gate as the screen it is opened from.
 const NEEDS: Record<string, string> = {
   showPrintPreview: "printNeed({ pages: ['pageRegister'] })",
+  showPrintPreviewMany: "printNeed({ pages: ['pageRegister'] })",
   showCreditNotePreview: "printNeed({ pages: ['pageRegister'] })",
   showSalesRegisterPreview: "printNeed({ pages: ['pageRegister'] })",
   showQualityCertificates: "printNeed({ pages: ['pageRegister'] })",

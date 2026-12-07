@@ -3,8 +3,8 @@ subject: "Printing: the preview, the long tax invoice, its type"
 domain: billing
 modules: [split/print.js]
 specs: []
-tests: [P94, P279]
-updated: 2026-11-17 (who issues a document is the book's company, blank on a new book; the preview says what is not set)
+tests: [P94, P279, P296]
+updated: 2026-12-07 (bulk printing: many invoices in one preview, the copies chosen there)
 ---
 
 ### Who issues a document: the book's company, blank until set
@@ -25,6 +25,21 @@ laid out on screen as it is on paper, **210mm across with its gutters as padding
 `zoom` on `.inv-print-body > *`, never above life size), the credit note, certificate and sales register included (they
 were A4 already and ran off a phone's edge). In print the zoom is 1 and the sheet's screen width, height and margin are
 reset, so the printed page is unchanged. P94.
+
+### Many invoices in one preview: bulk printing
+Asked for by the owner, 7 Dec 2026. The Register prints a batch of invoices as one preview: **Print (N)** on its
+selection bar prints the ticked ones, and **Print all not printed**, under More, prints every Created invoice in the
+current view. Both open `showPrintPreviewMany(ids)` (print.js). It leaves out cancelled invoices (a toast gives the
+count), sorts by invoice number, and draws each invoice's chosen copies one after another, each copy on its own sheet
+(`inv-pi-page-break` on every copy but the last).
+- **The copies are chosen in the preview** (`#invPrintCopies`, shown only for a batch): Original, Duplicate and Triplicate
+  are toggles, and the choice applies to every invoice in the batch. It is a per-device preference (`sep_inv_print_copies`,
+  localStorage, carried by the move); it defaults to all three. At least one copy always prints: taking off the last
+  one is refused with a toast. A single invoice's preview still prints its three copies and shows no choice.
+- **Print marks the batch Printed**, as a single print does: every Created, live invoice in it, after one `grdCan('billing')`
+  check (`_printMarkMany`). A role that may not make billing changes prints the batch and leaves its states as they were.
+  Send to office carries the batch's ids (`invIds` on the sent job), so the station marks them all when it takes the job.
+P296 (phone and desktop).
 
 ### A tax invoice that runs past one page
 The printed invoice is three copies, each `page-break-after: always`. An invoice with enough line

@@ -258,6 +258,8 @@ function showPrintPreview(invId) {
   var inv = S.invoices.find(function(i) { return i.id === invId; });
   if (!inv) return;
   _printInvId = invId;
+  _printInvIds = null;
+  printCopiesShow(false);
   printNeed({ pages: ['pageRegister'] });
   var d = formatInvoiceData(inv);
 
@@ -277,6 +279,84 @@ function showPrintPreview(invId) {
   // Set page title for PDF filename (Phase 6b)
   document._savedTitle = document.title;
   document.title = (inv.displayNumber || 'Invoice') + ' - ' + (inv.clientName || 'SEP');
+}
+
+/* Several invoices in one preview, one print dialog (owner, 7 Dec 2026: the Register's selection bar and "Print all not printed").
+   Each invoice is its own copies in order, then the next, by invoice number; which of the three copies print is chosen in the
+   preview and applies to every invoice of the batch (the device keeps the choice). A cancelled invoice is left out and the count
+   is said. Print marks every Created one Printed, as a single print does (printMarkPrinted). */
+var _printInvIds = null;   // the invoices of a bulk preview, in print order; null for any other document
+var PRINT_COPIES_KEY = 'sep_inv_print_copies';
+function printCopiesChosen() {
+  var v = null;
+  try { v = JSON.parse(localStorage.getItem(PRINT_COPIES_KEY) || 'null'); } catch (e) { v = null; }
+  if (!Array.isArray(v)) return INVOICE_COPIES.map(function(_, i) { return i; });
+  v = v.filter(function(i) { return typeof i === 'number' && i >= 0 && i < INVOICE_COPIES.length; }).sort();
+  return v.length ? v : INVOICE_COPIES.map(function(_, i) { return i; });
+}
+function printCopiesShow(on) {
+  var slot = document.getElementById('invPrintCopies');
+  if (!slot) return;
+  if (!on) { slot.innerHTML = ''; slot.classList.add('inv-hidden'); return; }
+  var chosen = printCopiesChosen(), words = ['Original', 'Duplicate', 'Triplicate'];
+  slot.innerHTML = INVOICE_COPIES.map(function(label, i) {
+    var onIt = chosen.indexOf(i) >= 0;
+    return '<button class="inv-print-toolbar-btn inv-print-copy" data-action="invPrintCopy" data-copy="' + i + '" aria-pressed="' + onIt +
+      '" title="' + escHtml(label) + '">' + words[i] + '</button>';
+  }).join('');
+  slot.classList.remove('inv-hidden');
+}
+function printCopyToggle(i) {
+  i = parseInt(i, 10);
+  if (!_printInvIds || isNaN(i)) return;
+  var chosen = printCopiesChosen(), at = chosen.indexOf(i);
+  if (at >= 0) {
+    if (chosen.length === 1) { showToast('At least one copy prints', 'warning'); return; }
+    chosen.splice(at, 1);
+  } else chosen.push(i);
+  try { localStorage.setItem(PRINT_COPIES_KEY, JSON.stringify(chosen.sort())); } catch (e) { /* the choice holds for this preview only */ }
+  _printManyDraw();
+  printCopiesShow(true);
+}
+function _printManyDraw() {
+  var chosen = printCopiesChosen(), html = '', n = 0, total = _printInvIds.length * chosen.length;
+  _printInvIds.forEach(function(id) {
+    var inv = S.invoices.find(function(i) { return i.id === id; });
+    if (!inv) return;
+    var d = formatInvoiceData(inv);
+    chosen.forEach(function(ci) {
+      n++;
+      html += '<div class="inv-print-invoice' + (n < total ? ' inv-pi-page-break' : '') + '">' + _buildInvoiceCopyHtml(d, inv, INVOICE_COPIES[ci]) + '</div>';
+    });
+  });
+  document.getElementById('invPrintBody').innerHTML = html;
+  printFit();
+}
+function showPrintPreviewMany(invIds) {
+  var all = (invIds || []).map(function(id) { return S.invoices.find(function(i) { return i.id === id; }); }).filter(Boolean);
+  var live = all.filter(function(inv) { return inv.status !== 'cancelled'; });
+  if (!live.length) { showToast(all.length ? 'Cancelled invoices are not printed in a batch' : 'Select the invoices to print', 'warning'); return; }
+  live.sort(function(a, b) { return String(a.invoiceNumber || '').localeCompare(String(b.invoiceNumber || ''), undefined, { numeric: true }); });
+  _printInvId = null;
+  _printInvIds = live.map(function(inv) { return inv.id; });
+  printNeed({ pages: ['pageRegister'] });
+  document.getElementById('invPrintView').classList.add('inv-print-view-active');
+  document.body.style.overflow = 'hidden';
+  _printManyDraw();
+  printCopiesShow(true);
+  printIdentityGap('the invoices');
+  var skipped = all.length - live.length;
+  if (skipped) showToast(skipped + ' cancelled invoice' + (skipped > 1 ? 's are' : ' is') + ' left out', 'warning');
+  document._savedTitle = document.title;
+  var first = live[0], last = live[live.length - 1];
+  document.title = live.length + ' invoices - ' + (first.displayNumber || '') + (live.length > 1 ? ' to ' + (last.invoiceNumber || '') : '');
+}
+/* Every Created invoice in the Register's filter (the shortcut beside the selection bar's Print). */
+function regPrintNotPrinted() {
+  var ids = getFilteredInvoices().filter(function(inv) { return inv.status === 'active' && getInvState(inv) === 'created'; })
+    .map(function(inv) { return inv.id; });
+  if (!ids.length) { showToast('Every invoice in this view is printed already', 'warning'); return; }
+  showPrintPreviewMany(ids);
 }
 
 /* Scales the preview's documents to the screen: each is laid out at its paper width (an A4 sheet in mm), so the
@@ -307,6 +387,7 @@ window.addEventListener('resize', printFit);
    (the QA audit of 2 Oct 2026, QA4-6). No PIN is asked: marking is part of printing an invoice the role opened, and the
    print dialog has to open in the same tap. */
 function printMarkPrinted() {
+  if (_printInvIds) { _printMarkMany(_printInvIds); return; }
   var inv = _printInvId && S.invoices.find(function(i) { return i.id === _printInvId; });
   if (!inv || inv.status === 'cancelled' || getInvState(inv) !== 'created') return;
   if (typeof grdCan === 'function' && !grdCan('billing')) { showToast('Your ID can’t change invoices: printing leaves it Created', 'warning'); return; }
@@ -315,8 +396,20 @@ function printMarkPrinted() {
   invStateShown(inv.id);
 }
 
+function _printMarkMany(ids) {
+  var due = ids.map(function(id) { return S.invoices.find(function(i) { return i.id === id; }); })
+    .filter(function(inv) { return inv && inv.status !== 'cancelled' && getInvState(inv) === 'created'; });
+  if (!due.length) return;
+  if (typeof grdCan === 'function' && !grdCan('billing')) { showToast('Your ID can’t change invoices: printing leaves them Created', 'warning'); return; }
+  due.forEach(function(inv) { invSetState(inv, 'printed'); });
+  saveState();
+  due.forEach(function(inv) { invStateShown(inv.id); });
+}
+
 function closePrintPreview() {
   _printInvId = null;
+  _printInvIds = null;
+  printCopiesShow(false);
   _printNeed = null;
   if (typeof idcPrintDiscard === 'function') idcPrintDiscard();   // ID card numbers previewed and not printed are not given
   document.getElementById('invPrintView').classList.remove('inv-print-view-active');

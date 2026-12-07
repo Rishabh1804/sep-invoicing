@@ -264,6 +264,9 @@ function onDocClick(e) {
     case 'invFlowPrioSave': flowPrioritySave(); break;
     case 'invFlowPlant': prodSetTab('plant'); _prodView = 'main'; _prodPlantClient = ''; _prodEntryOpen = null; switchTab('pageProduction'); break;
     case 'invPrint': printPreviewNow(); break;
+    case 'invPrintCopy': printCopyToggle(btn.dataset.copy); break;
+    case 'invRegBulkPrint': showPrintPreviewMany(_regSelectedIds()); break;
+    case 'invRegPrintNotPrinted': regPrintNotPrinted(); break;
     // The office printer (remoteprint.js): the preview sent as a job; a waiting job cancelled.
     case 'invPrintRemote': prtSend(); break;
     case 'invPrtCancel': prtCancel(btn.dataset.id).catch(function(e) { showToast(e.message || String(e), 'error'); }); break;

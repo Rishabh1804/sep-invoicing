@@ -111,7 +111,7 @@ test.describe('P193: Office in one look (phone)', () => {
     await expect(page.locator(bar + ' [data-action="invRegToggleSelect"]')).toHaveText('Select');
     // The audit's count is on More (warning); the credit notes' (a count that waits on nothing) stays on its row.
     await expect(page.locator(bar + ' [data-action="invTbMore"] .inv-badge-warning')).toHaveText('1');
-    expect(await toolbarMoreLabels(page)).toEqual(['Credit notes', 'Number audit', 'Sales register CSV', 'Sales register PDF', 'GSTR-1 CSV', 'Bulk mark filed']);
+    expect(await toolbarMoreLabels(page)).toEqual(['Credit notes', 'Number audit', 'Sales register CSV', 'Sales register PDF', 'GSTR-1 CSV', 'Print all not printed', 'Bulk mark filed']);
     // The month on show is a token; tapped, it clears.
     const tokens = page.locator('#pageRegister .inv-tokens .inv-token');
     await expect(tokens).toHaveCount(1);

@@ -10,43 +10,25 @@ carries **this repo's side** of it: the work queued here, and what this app prod
 **Older session closes are in `docs/sessions/` by month** (`2026-09.md`, `2026-10.md`, `2026-11.md`), moved word for word on 11 Nov 2026.
 At a close, the new entry replaces the one below, which moves to the top of its month's file. Subjects are looked up through `docs/atlas/INDEX.md`.
 
-## Session close, 23 Nov 2026, the second: the sheets to photograph (#215); a sheet photographed again (#216, merged) (read this first)
+## Session close, 7 Dec 2026: bulk printing of invoices (#226, merged) (read this first)
 
 - **What shipped, merged on the owner's word**:
-  - **#215** (`a41ddba`): **the sheets to photograph as they fill** (P287; `docs/atlas/floor/entry-faces.md`). Production → More →
-    Print sheets takes a run of days and a tick, *To photograph as it fills*: each blank sheet carries its code (the kind, the day,
-    the page), a strip of half hours to tick when the photo is sent, numbered rows that run on to a spare page 2, and the rule for
-    a wrong row. Two sheets join the four: the stop sheet for the whole plant, and the attendance sheet. Coded, the attendance
-    sheet lists the hands on the floor only, less the ones named in the dialog as away for the run, and names nobody of the shop.
-- **Merged after the close on the owner's word** (#216, `ff837c2`; this line corrected 25 Nov 2026, it had said *a draft, not merged*): **a coded sheet
-  photographed again replaces its earlier reading** (P288; `docs/atlas/platform/messages-and-photos.md`). The register reader
-  gives back the code (`reg-c3`); a VAT sheet's day and line are the code's; a later photo of the same sheet voids the earlier
-  reading's entries with the reason and saves the page as it stands, so it counts once; the check says the rows new since and a
-  row that reads differently. A coded sheet of another kind is named and nothing is saved.
-- **Not tested against the real reader**: the prompt's new lines for a printed sheet (the code, a row with a start and an end
-  time, the power log table) are tested with a stand-in answer only. The first real photo is their first test.
-- **Not built** (in the order the owner picked): one drop that sorts every photo by its code and reads the strip's ticks; the
-  readers for the barrel, pickling and stop sheets; a client's challan from a photo, one tap to save, and what the reader
-  learns; the attendance sheet as a check.
-- **Found on the way**: a spec named outside `pNNN-…` or run with `--project=desktop-chromium` finds no tests (that project runs
-  `*.desktop.spec.ts` only). The plain attendance sheets still carry the names they had.
-- **Carried**: the scrub of older passages and the history rewrite (the plan to the owner first); step 3 (his PIN out of the
-  book) after a week of use.
-- **The owner is away from the plant, 24 Nov to 6 Dec**, working from his phone. The first production sheets are due on 24 Nov.
+  - **#226** (`abbb0f9`): **bulk printing of invoices** (P296; `docs/atlas/billing/printing.md`, *Many invoices in one
+    preview*). Invoices → tick some → **Print (N)** on the selection bar; or More → **Print all not printed** for every
+    Created invoice in the view. One preview, in number order, cancelled invoices left out. The copies (Original,
+    Duplicate, Triplicate) are toggles in the preview for the whole batch, remembered on the device (`sep_inv_print_copies`,
+    carried by the move); the last copy cannot be taken off. Print marks the batch Printed after one billing check; Send to
+    office carries the batch's ids. A single invoice prints as before.
+- **Also merged since the last entry here** (each recorded in the codex's decisions of its day): #217 to #225, among them
+  the four roll slips of 3 and 4 Dec (P295) and Back after a layer shuts (P139).
+- **The sandbox's own Chromium** (`/opt/pw-browsers/chromium-1243`) fails `p228-paper.desktop` on `main` as well as on a
+  change; CI passes it. Point `PW_CHROMIUM_PATH` at that browser to run the suite here, and read p228-paper against CI.
+- **The pre-commit hook was not armed** in this container: the build's three files were added to the commit by hand after
+  `bash split/build.sh`. Check `git status` after a commit.
+- **Not built**: whatever the owner asks next. The queue of 23 Nov (below, in `docs/sessions/2026-11.md`) stands where it is
+  not since done.
 
-**Opening prompt for the next session** (copy as it is):
-
-```
-SEP Invoicing, session B. Last close (23 Nov 2026, the second): #215 merged, the sheets to photograph as they fill (P287), and
-#216, a coded sheet photographed again replaces its earlier reading (P288). The owner is away 24 Nov to 6 Dec and reads the floor from photos of the sheets; the first real photo is the first test
-of the reader's prompt for a printed sheet (reg-c3): correct it from what the check shows. Then, in his order: the one drop
-sorted by code and the strip's ticks; the barrel, pickling and stop readers; challans from photos; the attendance check. The
-route: CLAUDE.md → docs/atlas/INDEX.md → a domain README → a topic → code, spec, tests.
-```
-
-## Where the rest is
-
-- **Data flows with the other two repos** (what this app produces and consumes, every backup-shape change): `docs/DATA_FLOWS.md`.
-- **What is built and what is next**, programme by programme: `docs/atlas/core/roadmap.md`.
-- **Any subject**: `docs/atlas/INDEX.md`.
-- **Older closes**: `docs/sessions/`. The queue as first set on 24 Sep 2026: `docs/sessions/2026-09-queue.md`.
+### Opening prompt for the next session
+> Read `CLAUDE.md`, then this file, then the codex's latest handoff (`soma-internal/handoffs/`). Look up a subject by the
+> atlas's route. Arm the unattended close after orientation. Build nothing unasked; one PR a step, a draft, merged on the
+> owner's word.

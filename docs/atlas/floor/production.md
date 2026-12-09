@@ -4,7 +4,7 @@ domain: floor
 modules: [split/production.js, split/prodview.js]
 specs: []
 tests: [P85, P90, P122, P198, P214, P258, P265, P269, P272]
-updated: 2026-11-17 (the rules are the book's: the once-only migrations that set them on clients found by name are removed; the pickling hand's line for a load; Enter by hand: the cursor on opening, its way out a step back, P269, P272)
+updated: 2026-12-09 (no open challan reads the challan lines indexed once: P297); 2026-11-17 (the rules are the book's: the once-only migrations that set them on clients found by name are removed; the pickling hand's line for a load; Enter by hand: the cursor on opening, its way out a step back, P269, P272)
 ---
 
 ### Production
@@ -109,7 +109,8 @@ register photo until 13 Oct 2026, below). **Owned by `soma-internal`, like stock
   labour is every tier's, the monthly crew included, so it is no benchmark for the variable part (QA chain, P214). Two To-do
   rules, both blind to imported history and rework: **plated, not invoiced** (amber at 3 working days, red at 6,
   Settings → Checks & alerts → To-do) and **pickled with no open challan** (amber after a day, red at 3; a client not in the book is its
-  own task).
+  own task). The second reads the challan lines indexed once per state of the book (`prodChallanLines`), not
+  every challan per load: 440 ms to 26 ms on the owner's book of 8 Dec 2026, the same answer on 6,925 checks (P297).
 - **Scored, 28 Sep 2026, and short of the plan's targets — said so.** Instrument: the parser over the two real chat
   exports in `soma-internal/data/raw/relays/` (12 Sep Android, 23 Sep export tool; 1,310 messages), in a scratch harness
   never committed. Every message classified (pickling 647, roll 203, production 78, power 35, stock 99, other 248), none

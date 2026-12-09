@@ -5,8 +5,9 @@ import { emptyState, loadAppWithState, switchTab, todayIso, type SepState } from
 // P297: the app had grown slow on the owner's book (9 Dec 2026: "it takes a while to load and the change between the tabs
 // slow + home page takes a while to load"). The to-do list was worked out again at every move between screens (the screens'
 // red counts ask for it) and seven times as the app started; half of each run was "pickled with no open challan", which
-// scanned every challan of the book for every pickled load. The list is now worked out once per state of the book, and
-// the rule reads the challan lines indexed once. Both must still follow a save at once.
+// scanned every challan of the book for every pickled load. The list is now shared by the parts of one piece of work (a
+// screen's draw and its counts) and worked out again for the next, and the rule reads the challan lines indexed once.
+// Both must still follow a save at once.
 
 const CLIENTS = [{ id: 11, name: 'NOVA CLAMPS PVT. LTD.', billingMode: 'piece', gstType: 'intra', gstin: '', address: '' }];
 const g = (page: Page, expr: string) => page.evaluate(e => (0, eval)(e), expr);
@@ -32,17 +33,17 @@ async function load(page: Page) {
 }
 const raised = (page: Page) => g(page, `todoAppAll().filter(function(t){ return t.rule === 'prodPickledNoChallan'; }).map(function(t){ return t.key; })`);
 
-test.describe('P297: the to-do list worked out once per state of the book', () => {
-  test('moving between screens does not work the list out again', async ({ page }) => {
+test.describe('P297: the to-do list worked out once a piece of work', () => {
+  test("Home's draw works the list out once, however many of its parts ask; the next draw works it out again", async ({ page }) => {
     await load(page);
     expect(await raised(page)).toEqual(['prodPickledNoChallan:11']);
     // Count the rule's runs from here on.
     await g(page, `(function(){ window.__runs = 0; var f = TODO_RULE_FNS.prodPickledNoChallan;
       TODO_RULE_FNS.prodPickledNoChallan = function(){ window.__runs++; return f.apply(this, arguments); }; })()`);
-    for (const tab of ['pageIM', 'pageRegister', 'pageClients', 'pageStaff', 'pageHome', 'pageIM', 'pageHome']) await switchTab(page, tab);
-    expect(await g(page, 'window.__runs')).toBe(0);
-    // Home still shows the task the list raised.
-    expect(await raised(page)).toEqual(['prodPickledNoChallan:11']);
+    expect(await g(page, `(function(){ renderHome(); return window.__runs; })()`)).toBe(1);
+    // A rule that reads more than the book (here, swapped out) is read again by the next piece of work.
+    await g(page, `TODO_RULE_FNS.prodPickledNoChallan = function(){ return []; }`);
+    expect(await raised(page)).toEqual([]);
   });
 
   test('a save is read at once: the challan dated back in place clears the load, forward again raises it', async ({ page }) => {

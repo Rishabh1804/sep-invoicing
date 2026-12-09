@@ -1983,8 +1983,9 @@ function prodLoadNoChallan(e, idx, today) {
 /* Every challan line by client, for the test above: its challan's date, whether it is open, and the latest date of an
    invoice that billed it ('' for none); its key and family key worked out the first time a load asks. The test had scanned
    every challan of the book for every load (on the owner's book of 8 Dec 2026, half of every to-do pass, which ran on
-   each move between screens). Built once per state of the book, as the data views are
-   (dataview.js, _dvStamp): the book, its writes, the challans. */
+   each move between screens). Built once for the piece of work that asks (a to-do pass, a list of entries) and dropped
+   when it ends (a microtask), so a line changed in place is read by the next one; inside it, a save or another challan
+   drops it too. */
 var _prodChLines = null;
 function prodChallanLines() {
   var im = S.incomingMaterial || [], w = typeof _bookWrites === 'number' ? _bookWrites : 0;
@@ -2000,7 +2001,9 @@ function prodChallanLines() {
       list.push({ m: m, it: it, date: m.challanDate || '', open: imLineOpen(it).qty > 0, inv: inv });
     });
   });
-  _prodChLines = { s: S, w: w, im: im, n: im.length, ni: (S.invoices || []).length, by: by };
+  var mine = _prodChLines = { s: S, w: w, im: im, n: im.length, ni: (S.invoices || []).length, by: by };
+  var drop = function() { if (_prodChLines === mine) _prodChLines = null; };
+  if (typeof queueMicrotask === 'function') queueMicrotask(drop); else Promise.resolve().then(drop);
   return by;
 }
 function prodChLineKey(l) { if (l.key === undefined) l.key = prodChallanKey(l.m, l.it); return l.key; }

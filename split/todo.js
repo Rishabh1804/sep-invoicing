@@ -408,9 +408,9 @@ function todoConfApply(t) {
 /* `only` (optional): the rule ids to run, for a screen that shows a few of them — every rule reads the
    whole book, and the finance ones classify the statement and run the forecast. */
 function todoAppAll(only, ran) {
-  // The whole list, asked with nothing else, is worked out once per state of the book (todoMemoFresh): Home, the screens'
-  // red counts and the moves each asked for it, and it ran seven times as the app started and again at every move between
-  // screens (0.7 s a run on the owner's book of 8 Dec 2026, on a desktop; several times that on his phone).
+  // The whole list, asked with nothing else, is shared by the callers of one piece of work (todoMemoFresh): a screen's
+  // draw and its red counts each asked for it, the app's start seven times, and every move between screens ran it twice
+  // (0.7 s a run on the owner's book of 8 Dec 2026, on a desktop; several times that on his phone).
   if (!only && !ran) {
     var memo = todoMemoFresh();
     if (memo) return memo.slice();
@@ -426,20 +426,25 @@ function todoAppAll(only, ran) {
   } finally { if (!outer) _todoPass = null; }
   out.forEach(function(t) { t.worth = todoWorth(t); });
   out.sort(todoAppCmp);
-  if (!only && !ran) _todoMemo = { at: todoMemoStamp(), t: Date.now(), list: out };
+  if (!only && !ran) {
+    var mine = _todoMemo = { at: todoMemoStamp(), list: out };
+    var drop = function() { if (_todoMemo === mine) _todoMemo = null; };
+    if (typeof queueMicrotask === 'function') queueMicrotask(drop); else Promise.resolve().then(drop);
+  }
   return out.slice();
 }
-/* The list's memo holds while the book is the same: the book itself, its writes (every save counts one, state.js
-   persistState), the production record's version and the day. A rule that reads the clock or the device (a reminder's age,
-   the hour) is read again within TODO_MEMO_MS. Tasks are shared between the callers it serves: none of them changes one. */
-var _todoMemo = null, TODO_MEMO_MS = 60000;
+/* The list's memo lasts the piece of work it was made in: it is dropped as soon as that work ends (a microtask), so the
+   next tap, timer or screen works the list out again. Rules read more than the book (the clock, the device, the print
+   station, the feeds): a memo kept across saves had drawn them stale (P297's first build). Inside one piece of work a save
+   (the book's writes) or a change of the production record still drops it. Tasks are shared between the callers it
+   serves: none of them changes one. */
+var _todoMemo = null;
 function todoMemoStamp() {
-  return { s: S, w: typeof _bookWrites === 'number' ? _bookWrites : 0, v: typeof _prodVer === 'number' ? _prodVer : null, d: localDateStr() };
+  return { s: S, w: typeof _bookWrites === 'number' ? _bookWrites : 0, v: typeof _prodVer === 'number' ? _prodVer : null };
 }
 function todoMemoFresh() {
   var m = _todoMemo, a = todoMemoStamp();
-  if (!m || Date.now() - m.t > TODO_MEMO_MS || Date.now() < m.t) return null;
-  return m.at.s === a.s && m.at.w === a.w && m.at.v === a.v && m.at.d === a.d ? m.list : null;
+  return m && m.at.s === a.s && m.at.w === a.w && m.at.v === a.v ? m.list : null;
 }
 /* What several rules read alike, worked out once in one pass over the rules (the power analysis two rules read). Outside a
    pass it is worked out each time: a rule run on its own reads the book as it is. */

@@ -19,7 +19,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <!-- Appearance before first paint (§3.2): the device's theme and palette, so nothing flashes in the wrong colours. -->
 <script>(function(){try{var d=document.documentElement,t=localStorage.getItem("sep_inv_theme"),p=localStorage.getItem("sep_inv_palette");if(t==="light"||t==="dark")d.dataset.theme=t;d.dataset.palette=(p==="teal"||p==="terracotta")?p:"zinc";}catch(e){document.documentElement.dataset.palette="zinc";}})();</script>
-<meta name="app-build" content="e1eec92a">
+<meta name="app-build" content="de3dd633">
 <style>
 /* ===== DESIGN TOKENS (design system v2.0 — docs/SEP_INVOICING_DESIGN_PRINCIPLES.md §3) ===== */
 /* Theme: colour-scheme decides every light-dark() below. <html data-theme> is set before first paint
@@ -42373,9 +42373,9 @@ function todoConfApply(t) {
 /* `only` (optional): the rule ids to run, for a screen that shows a few of them — every rule reads the
    whole book, and the finance ones classify the statement and run the forecast. */
 function todoAppAll(only, ran) {
-  // The whole list, asked with nothing else, is worked out once per state of the book (todoMemoFresh): Home, the screens'
-  // red counts and the moves each asked for it, and it ran seven times as the app started and again at every move between
-  // screens (0.7 s a run on the owner's book of 8 Dec 2026, on a desktop; several times that on his phone).
+  // The whole list, asked with nothing else, is shared by the callers of one piece of work (todoMemoFresh): a screen's
+  // draw and its red counts each asked for it, the app's start seven times, and every move between screens ran it twice
+  // (0.7 s a run on the owner's book of 8 Dec 2026, on a desktop; several times that on his phone).
   if (!only && !ran) {
     var memo = todoMemoFresh();
     if (memo) return memo.slice();
@@ -42391,20 +42391,25 @@ function todoAppAll(only, ran) {
   } finally { if (!outer) _todoPass = null; }
   out.forEach(function(t) { t.worth = todoWorth(t); });
   out.sort(todoAppCmp);
-  if (!only && !ran) _todoMemo = { at: todoMemoStamp(), t: Date.now(), list: out };
+  if (!only && !ran) {
+    var mine = _todoMemo = { at: todoMemoStamp(), list: out };
+    var drop = function() { if (_todoMemo === mine) _todoMemo = null; };
+    if (typeof queueMicrotask === 'function') queueMicrotask(drop); else Promise.resolve().then(drop);
+  }
   return out.slice();
 }
-/* The list's memo holds while the book is the same: the book itself, its writes (every save counts one, state.js
-   persistState), the production record's version and the day. A rule that reads the clock or the device (a reminder's age,
-   the hour) is read again within TODO_MEMO_MS. Tasks are shared between the callers it serves: none of them changes one. */
-var _todoMemo = null, TODO_MEMO_MS = 60000;
+/* The list's memo lasts the piece of work it was made in: it is dropped as soon as that work ends (a microtask), so the
+   next tap, timer or screen works the list out again. Rules read more than the book (the clock, the device, the print
+   station, the feeds): a memo kept across saves had drawn them stale (P297's first build). Inside one piece of work a save
+   (the book's writes) or a change of the production record still drops it. Tasks are shared between the callers it
+   serves: none of them changes one. */
+var _todoMemo = null;
 function todoMemoStamp() {
-  return { s: S, w: typeof _bookWrites === 'number' ? _bookWrites : 0, v: typeof _prodVer === 'number' ? _prodVer : null, d: localDateStr() };
+  return { s: S, w: typeof _bookWrites === 'number' ? _bookWrites : 0, v: typeof _prodVer === 'number' ? _prodVer : null };
 }
 function todoMemoFresh() {
   var m = _todoMemo, a = todoMemoStamp();
-  if (!m || Date.now() - m.t > TODO_MEMO_MS || Date.now() < m.t) return null;
-  return m.at.s === a.s && m.at.w === a.w && m.at.v === a.v && m.at.d === a.d ? m.list : null;
+  return m && m.at.s === a.s && m.at.w === a.w && m.at.v === a.v ? m.list : null;
 }
 /* What several rules read alike, worked out once in one pass over the rules (the power analysis two rules read). Outside a
    pass it is worked out each time: a rule run on its own reads the book as it is. */
@@ -60457,8 +60462,9 @@ function prodLoadNoChallan(e, idx, today) {
 /* Every challan line by client, for the test above: its challan's date, whether it is open, and the latest date of an
    invoice that billed it ('' for none); its key and family key worked out the first time a load asks. The test had scanned
    every challan of the book for every load (on the owner's book of 8 Dec 2026, half of every to-do pass, which ran on
-   each move between screens). Built once per state of the book, as the data views are
-   (dataview.js, _dvStamp): the book, its writes, the challans. */
+   each move between screens). Built once for the piece of work that asks (a to-do pass, a list of entries) and dropped
+   when it ends (a microtask), so a line changed in place is read by the next one; inside it, a save or another challan
+   drops it too. */
 var _prodChLines = null;
 function prodChallanLines() {
   var im = S.incomingMaterial || [], w = typeof _bookWrites === 'number' ? _bookWrites : 0;
@@ -60474,7 +60480,9 @@ function prodChallanLines() {
       list.push({ m: m, it: it, date: m.challanDate || '', open: imLineOpen(it).qty > 0, inv: inv });
     });
   });
-  _prodChLines = { s: S, w: w, im: im, n: im.length, ni: (S.invoices || []).length, by: by };
+  var mine = _prodChLines = { s: S, w: w, im: im, n: im.length, ni: (S.invoices || []).length, by: by };
+  var drop = function() { if (_prodChLines === mine) _prodChLines = null; };
+  if (typeof queueMicrotask === 'function') queueMicrotask(drop); else Promise.resolve().then(drop);
   return by;
 }
 function prodChLineKey(l) { if (l.key === undefined) l.key = prodChallanKey(l.m, l.it); return l.key; }

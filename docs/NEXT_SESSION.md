@@ -7,26 +7,28 @@ carries **this repo's side** of it: the work queued here, and what this app prod
 
 ---
 
-**Older session closes are in `docs/sessions/` by month** (`2026-09.md`, `2026-10.md`, `2026-11.md`), moved word for word on 11 Nov 2026.
+**Older session closes are in `docs/sessions/` by month** (`2026-09.md`, `2026-10.md`, `2026-11.md`, `2026-12.md`), moved word for word on 11 Nov 2026.
 At a close, the new entry replaces the one below, which moves to the top of its month's file. Subjects are looked up through `docs/atlas/INDEX.md`.
 
-## Session close, 7 Dec 2026: bulk printing of invoices (#226, merged) (read this first)
+## Session close, 10 Dec 2026: the app's speed (#228, P297) (read this first)
 
-- **What shipped, merged on the owner's word**:
-  - **#226** (`abbb0f9`): **bulk printing of invoices** (P296; `docs/atlas/billing/printing.md`, *Many invoices in one
-    preview*). Invoices → tick some → **Print (N)** on the selection bar; or More → **Print all not printed** for every
-    Created invoice in the view. One preview, in number order, cancelled invoices left out. The copies (Original,
-    Duplicate, Triplicate) are toggles in the preview for the whole batch, remembered on the device (`sep_inv_print_copies`,
-    carried by the move); the last copy cannot be taken off. Print marks the batch Printed after one billing check; Send to
-    office carries the batch's ids. A single invoice prints as before.
-- **Also merged since the last entry here** (each recorded in the codex's decisions of its day): #217 to #225, among them
-  the four roll slips of 3 and 4 Dec (P295) and Back after a layer shuts (P139).
-- **The sandbox's own Chromium** (`/opt/pw-browsers/chromium-1243`) fails `p228-paper.desktop` on `main` as well as on a
-  change; CI passes it. Point `PW_CHROMIUM_PATH` at that browser to run the suite here, and read p228-paper against CI.
-- **The pre-commit hook was not armed** in this container: the build's three files were added to the commit by hand after
-  `bash split/build.sh`. Check `git status` after a commit.
-- **Not built**: whatever the owner asks next. The queue of 23 Nov (below, in `docs/sessions/2026-11.md`) stands where it is
-  not since done.
+- **What was built** (#228, ready; merged only on the owner's word): the app had grown slow to start, to draw Home and to
+  move between screens. Measured with a full book on a desktop: start 6.3 s → 2.25 s; Home 1.5 s → 0.48 s; Reports
+  1.5 s → 0.53 s; Clients 0.68 s → 0.34 s; Stock 0.70 s → 0.39 s.
+  - **The To-do list is worked out once per piece of work** (`split/todo.js`, `todoAppAll`). Home's tiles, the red
+    counts and the stock badge each asked for it; they now share one run. The memo lives for one microtask only, because
+    the rules read the clock, the device, the print station and the feeds, and tests stub rules after boot. A longer memo
+    (until the next save) was tried and broke 25 tests; do not lengthen it without moving those reads into the stamp.
+  - **The pickled-load-without-challan rule reads an index** (`split/production.js`, `prodChallanLines`): challan lines
+    by client, built once a piece of work, instead of a scan of every challan per load. It agrees with the old rule on
+    every check of a real book; 440 ms → 26 ms.
+  - P297 (`tests/e2e/p297-todo-once.spec.ts`) fails on the build before (two runs in one Home draw) and passes after; it
+    also proves a save is read at once. Topics: `docs/atlas/insight/home-and-todo.md`, `docs/atlas/floor/production.md`.
+- **After the merge**: the owner checks the phone (start, Home, a tab change). What a To-do run still costs on the phone
+  is the codex's T-KB.
+- **The sandbox**: run Playwright with `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome` after
+  `pnpm install --frozen-lockfile`. p246 "Send to office asks first" fails here on `main` as well; CI passes it.
+- **Not built**: whatever the owner asks next.
 
 ### Opening prompt for the next session
 > Read `CLAUDE.md`, then this file, then the codex's latest handoff (`soma-internal/handoffs/`). Look up a subject by the

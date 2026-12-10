@@ -113,6 +113,8 @@ function getDefaultState() {
     msgImports: [],
     msgProfile: {},
     payCarryClears: [],
+    // Amounts owed to a hand, put to a pay period (payowed.js): voided with a reason, never deleted.
+    payOwed: [],
     // Power and other monthly bills, for the live cost (voided, never deleted).
     costBills: [],
     payrollPaid: [],
@@ -650,7 +652,7 @@ function hideStorageBanner(kind) {
 // Containers hold the user's records, so a missing one is filled EMPTY — the
 // app must never invent business data to repair a shape.
 var STATE_CONTAINERS = ['clients', 'items', 'invoices', 'incomingMaterial', 'partWeights',
-  'voidedNumbers', 'creditNotes', 'extraExceptions', 'attendanceDeletes', 'staff', 'attendance', 'areaTargets', 'shiftNeeds', 'paySnacksPaid', 'payHanded', 'supCash', 'stock', 'todo', 'relayPastes', 'relayLearn', 'attRegister', 'planner', 'staffPayments', 'cashOut', 'cashPastes', 'messages', 'msgImports', 'msgProfile', 'payCarryClears', 'costBills', 'payrollPaid', 'suppliers', 'supplierPays', 'bank', 'production', 'floorPhotos', 'quotations',
+  'voidedNumbers', 'creditNotes', 'extraExceptions', 'attendanceDeletes', 'staff', 'attendance', 'areaTargets', 'shiftNeeds', 'paySnacksPaid', 'payHanded', 'supCash', 'stock', 'todo', 'relayPastes', 'relayLearn', 'attRegister', 'planner', 'staffPayments', 'cashOut', 'cashPastes', 'messages', 'msgImports', 'msgProfile', 'payCarryClears', 'payOwed', 'costBills', 'payrollPaid', 'suppliers', 'supplierPays', 'bank', 'production', 'floorPhotos', 'quotations',
   'devices', 'market'];
 // Config objects are the opposite: a missing one is filled from the defaults,
 // and so is a missing KEY inside one. `labourCfg()` reads `extraRate || 0`, so

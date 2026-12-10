@@ -19,7 +19,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <!-- Appearance before first paint (§3.2): the device's theme and palette, so nothing flashes in the wrong colours. -->
 <script>(function(){try{var d=document.documentElement,t=localStorage.getItem("sep_inv_theme"),p=localStorage.getItem("sep_inv_palette");if(t==="light"||t==="dark")d.dataset.theme=t;d.dataset.palette=(p==="teal"||p==="terracotta")?p:"zinc";}catch(e){document.documentElement.dataset.palette="zinc";}})();</script>
-<meta name="app-build" content="de3dd633">
+<meta name="app-build" content="09b2b078">
 <style>
 /* ===== DESIGN TOKENS (design system v2.0 — docs/SEP_INVOICING_DESIGN_PRINCIPLES.md §3) ===== */
 /* Theme: colour-scheme decides every light-dark() below. <html data-theme> is set before first paint
@@ -4481,6 +4481,8 @@ function getDefaultState() {
     msgImports: [],
     msgProfile: {},
     payCarryClears: [],
+    // Amounts owed to a hand, put to a pay period (payowed.js): voided with a reason, never deleted.
+    payOwed: [],
     // Power and other monthly bills, for the live cost (voided, never deleted).
     costBills: [],
     payrollPaid: [],
@@ -5018,7 +5020,7 @@ function hideStorageBanner(kind) {
 // Containers hold the user's records, so a missing one is filled EMPTY — the
 // app must never invent business data to repair a shape.
 var STATE_CONTAINERS = ['clients', 'items', 'invoices', 'incomingMaterial', 'partWeights',
-  'voidedNumbers', 'creditNotes', 'extraExceptions', 'attendanceDeletes', 'staff', 'attendance', 'areaTargets', 'shiftNeeds', 'paySnacksPaid', 'payHanded', 'supCash', 'stock', 'todo', 'relayPastes', 'relayLearn', 'attRegister', 'planner', 'staffPayments', 'cashOut', 'cashPastes', 'messages', 'msgImports', 'msgProfile', 'payCarryClears', 'costBills', 'payrollPaid', 'suppliers', 'supplierPays', 'bank', 'production', 'floorPhotos', 'quotations',
+  'voidedNumbers', 'creditNotes', 'extraExceptions', 'attendanceDeletes', 'staff', 'attendance', 'areaTargets', 'shiftNeeds', 'paySnacksPaid', 'payHanded', 'supCash', 'stock', 'todo', 'relayPastes', 'relayLearn', 'attRegister', 'planner', 'staffPayments', 'cashOut', 'cashPastes', 'messages', 'msgImports', 'msgProfile', 'payCarryClears', 'payOwed', 'costBills', 'payrollPaid', 'suppliers', 'supplierPays', 'bank', 'production', 'floorPhotos', 'quotations',
   'devices', 'market'];
 // Config objects are the opposite: a missing one is filled from the defaults,
 // and so is a missing KEY inside one. `labourCfg()` reads `extraRate || 0`, so
@@ -8064,6 +8066,7 @@ var CHG_TRACK = [
   { path: 'peopleCheckins', kind: 'arr', noun: 'check-in', omit: ['score', 'note'], label: function(r) { return chgJoin(chgStaffName(r.staffId), r.on ? chgDay(r.on) : ''); } },
   { path: 'staffPayments', kind: 'arr', noun: 'payment', label: function(r) { return chgJoin(chgStaffName(r.staffId), r.kind, chgMoney(r.amount), r.date ? chgDay(r.date) : ''); } },
   { path: 'cashOut', kind: 'arr', noun: 'cash paid out', label: function(r) { return chgJoin(r.what, chgMoney(r.amount), r.date ? chgDay(r.date) : ''); } },
+  { path: 'payOwed', kind: 'arr', noun: 'amount owed', label: function(r) { return chgJoin(chgStaffName(r.staffId), chgMoney(r.amount), r.forMonth ? 'from ' + r.forMonth : '', r.reason); } },
   { path: 'payCarryClears', kind: 'arr', noun: 'cleared balance', label: function(r) { return chgJoin(chgStaffName(r.staffId), r.through ? 'to ' + chgDay(r.through) : '', r.reason); } },
   { path: 'costBills', kind: 'arr', noun: 'bill',
     label: function(r) { return chgJoin((typeof COST_BILL_KINDS !== 'undefined' && COST_BILL_KINDS[r.kind]) || r.kind, r.month, chgMoney(r.amount)); } },
@@ -28986,6 +28989,7 @@ function _attPayRefs(staffId) {
   var k = String(staffId), n = 0, bank = S.bank || {};
   (S.staffPayments || []).forEach(function(p) { if (String(p.staffId) === k) n++; });
   (S.payCarryClears || []).forEach(function(c) { if (String(c.staffId) === k) n++; });
+  (S.payOwed || []).forEach(function(o) { if (String(o.staffId) === k) n++; });
   Object.keys(bank.parties || {}).forEach(function(q) { var r = bank.parties[q]; if (r && r.staffId != null && String(r.staffId) === k) n++; });
   (bank.rows || []).forEach(function(r) { if (r.set && r.set.staffId != null && String(r.set.staffId) === k) n++; });
   return n;
@@ -29620,6 +29624,7 @@ function mergeWorkers(fromId, intoId) {
   // A balance cleared with a reason is the worker's too: left on the merged-away id, the survivor carried it again.
   var clears = 0;
   (S.payCarryClears || []).forEach(function(c) { if (same(c.staffId)) { c.staffId = intoId; clears++; } });
+  (S.payOwed || []).forEach(function(o) { if (same(o.staffId)) o.staffId = intoId; });
 
   // The row going away was a spelling of this person; the roll may still use it.
   [from.name].concat(from.relayNames || []).forEach(function(n) {
@@ -31672,11 +31677,13 @@ function payPeriodRow(w, from, to, lr) {
   // the marks and the slips): what it earned is not known, so neither is a difference. Settled, never the whole salary carried as
   // paid over.
   var unknown = !weekly && !slip && !e && pays.length > 0 && to < localDateStr() && pays.every(function(p) { return p.how === 'bank' && !p.typed; });
+  // An amount owed to the hand put to this period (payowed.js): added to what is due whether the month was settled by its slip or not.
+  var owedList = typeof payOwedFor === 'function' ? payOwedFor(w, from, to) : [], owed = typeof payOwedSum === 'function' ? payOwedSum(owedList) : 0;
   var out = { from: from, to: to, lr: lr, e: e, earned: earned, pays: pays, paid: paid, slip: slip, guess: guess || '', offSlip: offSlip, unknown: unknown,
-    source: slip ? 'slip' : e && (e.days || e.hours || e.total) ? 'marks' : 'none' };
+    owed: owed, owedList: owedList, source: slip ? 'slip' : e && (e.days || e.hours || e.total) ? 'marks' : 'none' };
   // A slip row only guessed to be this hand keeps its money under its own name (labourForRange): settled by the slip.
   out.settled = (slip && (!pays.length || !!guess)) || offSlip || unknown;
-  out.diff = out.settled ? 0 : gstRound(earned - paid);
+  out.diff = out.settled ? owed : gstRound(earned + owed - paid);
   // The paise dropped are kept (`rounded`), so what Pay and the slip show still foots.
   if (pays.length && Math.abs(out.diff) < 1) { out.rounded = out.diff; out.diff = 0; }
   return out;
@@ -31947,7 +31954,7 @@ function payDue(weekStart) {
     var weekly = payIsWeekly(w), from = weekly ? weekStart : mFrom, to = weekly ? sat : mTo;
     var e = (weekly ? wk : mo).byWorker[w.id];
     if ((e && (e.total || e.days || e.hours || e.hourless)) || staffPayments().some(function(p) { return !p.voidedAt && String(p.staffId) === String(w.id) && p.date >= from && p.date <= to; })
-      || payPaidFor(w, from, to) || Math.abs(payCarried(w, from, poolLab).amount) >= 1) pool.push(w);
+      || payPaidFor(w, from, to) || (typeof payOwedFor === 'function' && payOwedFor(w, from, to).length) || Math.abs(payCarried(w, from, poolLab).amount) >= 1) pool.push(w);
   });
   var lab = payLabMemo();
   var rows = pool.map(function(w) {
@@ -31958,11 +31965,12 @@ function payDue(weekStart) {
     // The period as Pay reads it (payPeriodRow): a closed month on the payroll as paid is earned as its slip says, and settled by
     // it while no payment for it is known; a payment known for it is set against the slip.
     var row = payPeriodRow(w, from, to, weekly ? wk : mo);
-    if (row.slip && row.settled) return { w: w, weekly: weekly, earned: e, paid: e.total, due: c, carried: c, carry: carry, from: from, to: to, asPaid: true, asPaidAs: row.guess, pays: row.pays };
+    if (row.slip && row.settled) return { w: w, weekly: weekly, earned: e, paid: e.total, due: gstRound(c + row.owed), carried: c, carry: carry, from: from, to: to, asPaid: true, asPaidAs: row.guess, pays: row.pays,
+      owed: row.owed, owedList: row.owedList };
     // What settled the period other than a payment (off the slip, no earnings recorded, the paise dropped) travels with the row, so
     // the row and the slip say it and foot: earned less paid, less what settled it, plus what is carried, is due.
     return { w: w, weekly: weekly, earned: e, paid: row.paid, due: gstRound(row.diff + c), carried: c, carry: carry, from: from, to: to, asPaid: row.slip, asPaidAs: row.guess, compared: row.slip, pays: row.pays,
-      offSlip: row.offSlip, unknown: row.unknown, rounded: row.rounded || 0,
+      offSlip: row.offSlip, unknown: row.unknown, rounded: row.rounded || 0, owed: row.owed, owedList: row.owedList,
       crossed: row.slip || !weekly ? payCrossedWith(w, from, to, weekly ? wk : mo) : null };
   });
   return { rows: rows, extra: wk.extra, extraHours: wk.extraHours, weekStart: weekStart, sat: sat, mFrom: mFrom, mTo: mTo };
@@ -31984,7 +31992,7 @@ function _attPayView() {
     (phone ? '' : '<button class="inv-btn inv-btn-ghost inv-btn-sm" data-action="invAttThisWeek"' + (thisWeek ? ' disabled' : '') + '>This week</button>') +
     // The slips are printed from the due rows (payslip.js).
     '<button class="inv-btn inv-btn-secondary" data-action="invPsOpen">Pay slips</button>' +
-    uiToolbarMoreHtml([phone && !thisWeek ? { label: 'Go to this week', action: 'invAttThisWeek' } : null, { label: 'Import the payroll as paid', action: 'invPayrollImport' }], { icon: phone }) +
+    uiToolbarMoreHtml([phone && !thisWeek ? { label: 'Go to this week', action: 'invAttThisWeek' } : null, { label: 'Record an amount owed', action: 'invPayOwedOpen' }, { label: 'Import the payroll as paid', action: 'invPayrollImport' }], { icon: phone }) +
     '<input type="file" accept=".json,application/json" id="payrollFileInput" class="inv-hidden"></div>';
   html += _payStepsHtml(ws, f, gaps, due);
   html += payLabourPanelsHtml();
@@ -32146,6 +32154,7 @@ function _payDueCard(ws, d) {
   h += _payCarriedHtml(d);
   h += _payFormHtml(d);
   h += _payListHtml(d);
+  if (typeof payOwedListHtml === 'function') h += payOwedListHtml(d);
   return h + '</div>';
 }
 /* One hand's due (§3c): what is owed as the row's figure, earned and paid its two facts; opened, the wage arithmetic a fact a row (the
@@ -32154,7 +32163,9 @@ function _payDueCard(ws, d) {
 function _payDueRowHtml(r) {
   var e = r.earned, w = r.w, id = String(w.id), money = function(n) { return formatCurrency(n); };
   var facts = [];
-  if (r.asPaid && !r.compared) facts.push({ label: 'As paid, from the slip', value: money(r.paid), sub: r.asPaidAs ? 'its row “' + r.asPaidAs + '”, only read as this hand' : 'no payment for it on record' });
+  // An amount owed put to the period (payowed.js): what it is for, and why.
+  var owedFacts = (r.owedList || []).map(function(o) { return { label: payOwedLabel(o), value: '+ ' + money(Number(o.amount) || 0), sub: o.reason || '' }; });
+  if (r.asPaid && !r.compared) { facts.push({ label: 'As paid, from the slip', value: money(r.paid), sub: r.asPaidAs ? 'its row “' + r.asPaidAs + '”, only read as this hand' : 'no payment for it on record' }); facts = facts.concat(owedFacts); }
   else {
     if (r.compared) facts.push({ label: 'Earned, as the slip says', value: money(e.total), sub: 'the month’s payroll as paid' });
     else {
@@ -32165,6 +32176,7 @@ function _payDueRowHtml(r) {
       if (e.hourless) facts.push({ label: todoPlural(e.hourless, 'day') + ' present with no hours', value: money(0), sub: 'priced at nothing' });
       facts.push({ label: 'Earned', value: money(e.total) });
     }
+    facts = facts.concat(owedFacts);
     // Each payment for the period, the bank's and the typed (payPaymentsFor), so what was paid is seen, not only its sum.
     (r.pays || []).forEach(function(p) { facts.push(payPaymentFact(w, p)); });
     if (r.crossed) facts.push({ label: paySeesBank() ? 'The bank legs crossed' : 'Crossed with another hand', value: null, src: ['warning', 'check'], sub: w.name + ' was paid what ' + r.crossed.name + ' earned' });
@@ -32177,7 +32189,7 @@ function _payDueRowHtml(r) {
     sub: (r.carry.parts || []).slice(-2).map(function(pt) { return payPartWords(w, pt); }).join('; ') });
   facts.push({ label: r.due < 0 ? 'Advance to work off' : 'Due', value: money(r.due) });
   var meta = r.asPaid && !r.compared ? 'as paid, from the slip' : r.unknown ? 'no earnings recorded · paid ' + money(r.paid)
-    : 'earned ' + money(e.total) + (r.offSlip && e.total ? ' · not on the slip' : r.paid ? ' · paid ' + money(r.paid) : '');
+    : 'earned ' + money(e.total) + (r.owed ? ' · owed ' + money(r.owed) : '') + (r.offSlip && e.total ? ' · not on the slip' : r.paid ? ' · paid ' + money(r.paid) : '');
   var key = 'pay-due-' + id;
   return '<details class="inv-row-fold" data-fold="' + escHtml(key) + '" data-pay-row="' + escHtml(id) + '"' + (uiFoldOpen(key, false) ? ' open' : '') + '>' +
     '<summary class="inv-row inv-row-2"><span class="inv-row-main"><span class="inv-row-title">' + escHtml(w.name) +
@@ -32819,6 +32831,7 @@ function payAction(action, btn) {
     case 'invPayCarryFromSave': payCarryFromSave(false); return true;
     case 'invPayCarryFromOff': payCarryFromSave(true); return true;
   }
+  if (typeof payOwedAction === 'function' && payOwedAction(action, btn)) return true;
   return typeof cashAction === 'function' && cashAction(action, btn);
 }
 
@@ -32958,6 +32971,116 @@ function attDayPanelHtml(d, headBtn, id) {
   if (d.absent.length) h += '<div class="inv-row inv-row-2"><span class="inv-row-main"><span class="inv-row-meta">Absent</span><span class="inv-row-wrap">' + escHtml(d.absent.join(', ')) + '</span></span></div>';
   if (d.extraH) h += '<div class="inv-row"><span class="inv-row-main">EXTRA booked</span><span class="inv-row-end inv-num">' + formatNum(d.extraH, 1) + ' h</span></div>';
   return h + '</div>';
+}
+/* ===== OWED TO A HAND: an amount the shop owes, put to a pay period =====
+   Owner, 10 Dec 2026, of a monthly hand paid short in October by a slip made by hand: "had [an amount] due to be paid from us and that
+   needs to be added. His total pay was bonus + oct pay but he was paid [that] less due to a manual error". Pay knew earnings and
+   payments, and a balance carried only where a month's earnings and its payment were both on record: a bonus is in neither, so
+   the short payment could not show anywhere.
+
+   - **A record of its own** (`S.payOwed: [{id, staffId, date, forMonth, amount, reason, at, by, voidedAt?, voidReason?, voidBy?}]`),
+     never a kind of payment: every reader of `S.staffPayments` counts what is not an advance as money paid.
+   - **It is put to a period**: `date` is the first day of the hand's period it is added to (the month for a monthly hand, the pay
+     week for a weekly one), and Pay's own period row adds it to what is due there (`payPeriodRow`'s `owed`). So the due, the slip,
+     the hand's history and the balance carried all read it from one place: left unpaid, it carries as any balance does.
+   - **What it is for** (`forMonth`, optional) and **why** (`reason`, required) are said wherever it is: Pay's row, the slip.
+   - **Voided with a reason, never deleted** (the voids permission); recording one is a payment's door (`payments`). */
+
+function payOwedList() {
+  if (!Array.isArray(S.payOwed)) S.payOwed = [];
+  return S.payOwed;
+}
+/* What is owed to a hand in one of their periods: the entries put to a day in it, voided ones left out. */
+function payOwedFor(w, from, to) {
+  if (!w) return [];
+  var id = String(w.id);
+  return payOwedList().filter(function(o) { return !o.voidedAt && String(o.staffId) === id && o.date >= from && o.date <= to; });
+}
+function payOwedSum(list) { return gstRound((list || []).reduce(function(s, o) { return s + (Number(o.amount) || 0); }, 0)); }
+/* "Owed from October 2026": what the entry is for, in the words a slip and Pay's row use. */
+function payOwedLabel(o) {
+  return 'Owed' + (o && /^\d{4}-\d{2}$/.test(o.forMonth || '') ? ' from ' + _monthLabel(o.forMonth) : '');
+}
+
+/* ---------- Recording one: the hand, how much, what it is for, why ---------- */
+var _payOwedWs = null;   // the pay week on screen when the dialog opened: the hand's period it is put to is read off it
+function payOwedOpen() {
+  if (!grdGate('payments', 'record an amount owed', payOwedOpen)) return;   // P1 (guard.js)
+  var ws = _attWeekStart || attWeekStartOf(localDateStr()), d = payDue(ws);
+  _payOwedWs = ws;
+  var f = function(id, label, control) { return '<div class="inv-field"><label class="inv-field-label" for="' + id + '">' + label + '</label>' + control + '</div>'; };
+  var months = typeof psMonths === 'function' ? psMonths() : [];
+  var monthName = _monthLabel(d.mFrom.slice(0, 7));
+  dialogOpen('<div class="inv-dialog" role="dialog" aria-modal="true" aria-labelledby="payOwedTitle" data-pay-owed-dialog>' + dialogHeadHtml('<span id="payOwedTitle">Record an amount owed</span>') +
+    '<div class="inv-panel-body"><p class="inv-note">Money the shop owes a hand that no wage line holds: paid short by mistake, a bonus not yet paid. It is added to what is due ' +
+      'for a monthly hand in ' + escHtml(monthName) + ', for a weekly hand in week ' + attPayWeekNumber(ws) + ', and carries until it is paid.</p>' +
+    f('payOwedWorker', 'Worker', '<select class="inv-select" id="payOwedWorker"><option value="">Select&hellip;</option>' +
+      d.rows.map(function(r) { return '<option value="' + escHtml(String(r.w.id)) + '">' + escHtml(r.w.name) + '</option>'; }).join('') + '</select>') +
+    '<div class="inv-fields">' + f('payOwedAmount', 'Amount', '<input class="inv-input inv-input-num" id="payOwedAmount" type="number" step="0.01" min="0" inputmode="decimal">') +
+    f('payOwedFor', 'Owed from', '<select class="inv-select" id="payOwedFor"><option value="">No particular month</option>' +
+      months.map(function(m) { return '<option value="' + m + '">' + escHtml(_monthLabel(m)) + '</option>'; }).join('') + '</select>') + '</div>' +
+    f('payOwedReason', 'Why is it owed?', '<input class="inv-input" id="payOwedReason" placeholder="e.g. paid short with the bonus">') + '</div>' +
+    '<div class="inv-dialog-foot"><button class="inv-btn inv-btn-secondary" data-action="invCloseOverlay">Cancel</button>' +
+      '<button class="inv-btn inv-btn-primary" data-action="invPayOwedSave">Add to what is due</button></div></div>', { dismiss: true });
+}
+function payOwedSave() {
+  var val = function(id) { return String((document.getElementById(id) || {}).value || '').trim(); };
+  var w = staffById(val('payOwedWorker')), amount = gstRound(parseFloat(val('payOwedAmount')) || 0), reason = val('payOwedReason'), forMonth = val('payOwedFor');
+  if (!w) { showToast('Pick a worker', 'error'); return; }
+  if (!(amount > 0)) { showToast('Enter an amount', 'error'); return; }
+  if (!reason) { showToast('Say why it is owed', 'error'); return; }
+  if (!grdGate('payments', 'record an amount owed')) return;   // P1 (guard.js)
+  var ws = _payOwedWs || _attWeekStart || attWeekStartOf(localDateStr());
+  var date = payIsWeekly(w) ? ws : payMonthStart(ws);
+  payOwedList().push({ id: 'OWE-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), staffId: w.id, date: date,
+    forMonth: /^\d{4}-\d{2}$/.test(forMonth) ? forMonth : '', amount: amount, reason: reason.slice(0, 300), at: Date.now(),
+    by: typeof grdUserId === 'function' ? grdUserId() : null });
+  closeTopOverlay();
+  saveState();
+  renderAttendance();
+  showToast(formatCurrency(amount) + ' owed to ' + w.name + ', added to ' + (payIsWeekly(w) ? 'week ' + attPayWeekNumber(ws) : _monthLabel(date.slice(0, 7))));
+}
+async function payOwedVoid(id) {
+  var o = payOwedList().find(function(x) { return x.id === id; });
+  if (!o || o.voidedAt) return;
+  if (!grdOk('voids') && !(await guardAsk('voids', 'void an amount owed'))) return;   // P1 (guard.js)
+  var reason = await uiPrompt({ title: 'Void this amount owed', body: 'It is kept on the record, not deleted, and stops counting in what is due.',
+    label: 'Why is it void?', okLabel: 'Void', required: true, requiredText: 'A void needs a reason.' });
+  if (reason == null || o.voidedAt) return;
+  reason = reason.trim();
+  if (!reason) { showToast('A void needs a reason', 'error'); return; }
+  o.voidedAt = Date.now();
+  o.voidReason = reason;
+  o.voidBy = typeof grdUserId === 'function' ? grdUserId() : null;
+  saveState();
+  renderAttendance();
+  showToast('Amount owed voided');
+}
+
+/* ---------- Pay's list: what is owed in the week and month on screen, each with Void ---------- */
+function payOwedListHtml(d) {
+  var list = payOwedList().filter(function(o) {
+    var w = staffById(o.staffId);
+    return payIsWeekly(w) ? o.date >= d.weekStart && o.date <= d.sat : o.date >= d.mFrom && o.date <= d.mTo;
+  }).sort(function(a, b) { return (b.at || 0) - (a.at || 0); });
+  if (!list.length) return '';
+  return '<div class="inv-row-group">Owed to hands in these periods</div>' + list.map(function(o) {
+    var w = staffById(o.staffId);
+    return _payRow(escHtml(w ? w.name : 'Removed worker'),
+      escHtml(payOwedLabel(o)) + '</span><span class="inv-row-meta inv-row-wrap">' + escHtml(o.voidedAt ? 'void: ' + (o.voidReason || '') : o.reason || ''),
+      '<span class="inv-num">' + payMoney(Number(o.amount) || 0) + '</span>' +
+        (o.voidedAt ? '' : '<button class="inv-btn inv-btn-ghost inv-btn-sm" data-action="invPayOwedVoid" data-id="' + escHtml(o.id) + '">Void</button>'),
+      ' data-pay-owed="' + escHtml(o.id) + '"', o.voidedAt ? 'inv-row-muted' : '');
+  }).join('');
+}
+
+function payOwedAction(action, btn) {
+  switch (action) {
+    case 'invPayOwedOpen': payOwedOpen(); return true;
+    case 'invPayOwedSave': payOwedSave(); return true;
+    case 'invPayOwedVoid': payOwedVoid(btn.dataset.id); return true;
+  }
+  return false;
 }
 /* ===== STOCK =====
    Chemical stock, owned by soma-internal (owner's ruling, 24 Sep 2026): this
@@ -41400,7 +41523,12 @@ function psSlipHtml(r) {
       return '<tr><td>' + escHtml(l.what) + '</td><td class="inv-ps-n">' + escHtml(formatNum(l.qty, l.qty % 1 ? 1 : 0)) + ' ' + l.unit + '</td>' +
         '<td class="inv-ps-n">' + (l.rate ? m(l.rate) : '') + '</td><td class="inv-ps-n">' + (l.amt == null ? '' : m(l.amt)) + '</td></tr>';
     }).join('') +
-    '<tr class="inv-ps-strong"><td colspan="3">Earned</td><td class="inv-ps-n" data-ps-gross>' + m(gross) + '</td></tr>';
+    '<tr class="inv-ps-strong"><td colspan="3">Earned</td><td class="inv-ps-n" data-ps-gross>' + m(gross) + '</td></tr>' +
+    // An amount owed put to the period (payowed.js), what it is for and why, so earned and owed less paid, plus what carries, is due.
+    (r.owedList || []).map(function(o) {
+      return '<tr data-ps-owed><td colspan="3">' + escHtml(payOwedLabel(o)) + (o.reason ? '<div class="inv-ps-sub">' + escHtml(o.reason) + '</div>' : '') +
+        '</td><td class="inv-ps-n">+' + m(Number(o.amount) || 0) + '</td></tr>';
+    }).join('');
   // A month on record as paid with no payment for it known is settled by its payroll: one line, as Pay reads it (payDue), so the
   // slip foots. Otherwise each payment for the period, by bank (said only to a role that sees money: paySeesBank) or typed on Pay;
   // a leg the statement's name only reads as this hand says its payee is still to confirm, never printed as a fact.
@@ -41449,7 +41577,7 @@ function psRows() {
   return payDue(month ? psMonthWeek(month) : (_attWeekStart || attWeekStartOf(localDateStr()))).rows.filter(function(r) {
     if (month && r.weekly) return false;
     var e = r.earned || {};
-    return r.asPaid || e.total || e.days || e.hours || r.paid || r.carried || r.due;
+    return r.asPaid || e.total || e.days || e.hours || r.paid || r.carried || r.owed || r.due;
   });
 }
 /* The months the picker offers: this month and the eleven before. */

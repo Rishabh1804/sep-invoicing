@@ -64,6 +64,7 @@ Each `split/*.js` module and the topic that owns it. The owner is the topic that
 | `split/nav.js` | [design/navigation](design/navigation.md) |
 | `split/number-audit.js` | [billing/invoice-numbers](billing/invoice-numbers.md) |
 | `split/payroll.js` | [people/labour-and-pay](people/labour-and-pay.md) |
+| `split/payowed.js` | [people/labour-and-pay](people/labour-and-pay.md) |
 | `split/payslip.js` | [people/labour-and-pay](people/labour-and-pay.md) |
 | `split/people.js` | [floor/workers-and-plant](floor/workers-and-plant.md) |
 | `split/photoread.js` | [platform/messages-and-photos](platform/messages-and-photos.md) |

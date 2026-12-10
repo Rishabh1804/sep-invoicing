@@ -54,6 +54,7 @@ JS_SOURCES=(
     "$DIR/labour.js" \
     "$DIR/areas.js" \
     "$DIR/payroll.js" \
+    "$DIR/payowed.js" \
     "$DIR/stock.js" \
     "$DIR/cost.js" \
     "$DIR/bills.js" \

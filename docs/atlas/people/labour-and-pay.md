@@ -1,10 +1,10 @@
 ---
 subject: "Labour, Pay, pay slips, the payroll as paid"
 domain: people
-modules: [split/payroll.js, split/payslip.js, split/labour.js, split/staff.js]
+modules: [split/payroll.js, split/payowed.js, split/payslip.js, split/labour.js, split/staff.js]
 specs: []
-tests: [P174, P205, P207, P213, P250, P260, P262]
-updated: 2026-11-17 (paid holidays in two kinds: every year and dated)
+tests: [P174, P205, P207, P213, P250, P260, P262, P298]
+updated: 2026-12-10 (an amount owed to a hand, put to a period: P298); 2026-11-17 (paid holidays in two kinds: every year and dated)
 ---
 
 ### Labour and attendance
@@ -155,6 +155,23 @@ to the rupee for 8 of 9 hands off the imported marks; the ninth, the gate hand, 
   the month, the Sundays are credited in full, and a Sunday worked adds nothing. 22 + 1 + 5 = 28 × 8700/31 = ₹7,858.06. The worker's total is rounded once
   from the unrounded parts, or 28 days reads a paisa high.
 - Over a range shorter than a month the gate is judged on the part of the month the range covers, as before.
+
+### An amount owed to a hand (10 Dec 2026)
+Owner, 10 Dec 2026, of a monthly hand paid short in October by a slip made by hand: *"had [an amount] due to be paid from us and that needs
+to be added. His total pay was bonus + oct pay but he was paid [that] less due to a manual error"*. Pay knew earnings and payments, and a
+balance carried only where a month's earnings and its payment were both on record; a bonus is in neither. P298.
+- **Pay → More → Record an amount owed** (`payowed.js`): the hand, the amount, the month it is owed from (optional), and why
+  (required). Guarded as a payment (`payments`); voided with a reason, never deleted (`voids`).
+- **A record of its own** (`S.payOwed: [{id, staffId, date, forMonth, amount, reason, at, by, voidedAt?, voidReason?, voidBy?}]`), never a
+  kind of payment: every reader of `staffPayments` counts what is not an advance as money paid.
+- **Put to the hand's period on screen** (`date`: the month's first day for a monthly hand, the pay week's Sunday for a weekly one) and
+  added there by Pay's own period row (`payPeriodRow`: `owed`, added to the difference whether or not the month was settled by its slip).
+  So the due, the slip, the hand's history and the balance carried read it from one place; left unpaid it carries as any balance does.
+- **Said where it counts**: Pay's row, *Owed from October 2026* with the reason under it, and the list *Owed to hands in these periods*
+  with Void; the slip, a line under Earned (`data-ps-owed`), so earned and owed less paid, plus what carries, is due.
+- **A month paid on a version since corrected needs no entry**: with that month's payments on Pay (the bank's legs or typed) and Pay
+  counting monthly balances from it, the next month's slip says *Paid over before, taken back* or *Owed from before* (owner, 10 Dec 2026:
+  November paid on the app's slips before the register was imported, adjusted in December's pay).
 
 ### Pay slips
 People → Pay → Due by worker → **Pay slips** (`payslip.js`; owner, 7 Oct 2026, the second of *"Start with 1 and 2"*). P174.

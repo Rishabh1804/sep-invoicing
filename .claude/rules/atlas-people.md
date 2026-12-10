@@ -6,6 +6,7 @@ paths:
   - "split/cashout.js"
   - "split/labour.js"
   - "split/payroll.js"
+  - "split/payowed.js"
   - "split/payslip.js"
   - "split/relay.js"
   - "split/staff.js"
@@ -22,6 +23,7 @@ If your change alters behaviour a topic describes, update that topic and its `up
 - `split/cashout.js`: `docs/atlas/people/cash.md`
 - `split/labour.js`: `docs/atlas/people/labour-and-pay.md`; also `docs/atlas/people/block-census-and-labour.md`
 - `split/payroll.js`: `docs/atlas/people/labour-and-pay.md`
+- `split/payowed.js`: `docs/atlas/people/labour-and-pay.md`
 - `split/payslip.js`: `docs/atlas/people/labour-and-pay.md`
 - `split/relay.js`: `docs/atlas/people/attendance-rolls.md`
 - `split/staff.js`: `docs/atlas/people/block-census-and-labour.md`; also `docs/atlas/people/attendance-rolls.md`, `docs/atlas/people/labour-and-pay.md`

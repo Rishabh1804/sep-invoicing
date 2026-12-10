@@ -1973,14 +1973,43 @@ function prodLoadNoChallan(e, idx, today) {
   // A client set not invoiced (clients.js, noInvoice) sends no challan: its loads are never "with no open challan".
   if ((S.clients || []).some(function(c) { return String(c.id) === String(e.clientId) && c.noInvoice; })) return false;
   var k = prodEntryKey(e), fk = prodFamilyKey(e.clientId, e.partNumber || e.part, e.gauge);
-  return !(S.incomingMaterial || []).some(function(m) {
-    if (String(m.clientId) !== String(e.clientId) || (m.challanDate || '') > isoAddDays(e.date, 1)) return false;
-    return (m.items || []).some(function(it) {
-      var match = !e.part ? true : prodIsGeneric(e.partNumber || e.part) ? prodFamilyKey(m.clientId, it.partNumber || it.desc, prodGaugeOf(it.partNumber, it.desc)) === fk : prodChallanKey(m, it) === k;
-      if (!match) return false;
-      return imLineOpen(it).qty > 0 || (it.invoiceIds || []).some(function(id) { var inv = (S.invoices || []).find(function(x) { return x.id === id; }); return inv && inv.date >= e.date; });
+  var top = isoAddDays(e.date, 1), generic = !!e.part && prodIsGeneric(e.partNumber || e.part);
+  return !(prodChallanLines()[String(e.clientId)] || []).some(function(l) {
+    if (l.date > top) return false;
+    if (e.part && (generic ? prodChLineFam(l) : prodChLineKey(l)) !== (generic ? fk : k)) return false;
+    return l.open || l.inv >= e.date;
+  });
+}
+/* Every challan line by client, for the test above: its challan's date, whether it is open, and the latest date of an
+   invoice that billed it ('' for none); its key and family key worked out the first time a load asks. The test had scanned
+   every challan of the book for every load (on the owner's book of 8 Dec 2026, half of every to-do pass, which ran on
+   each move between screens). Built once for the piece of work that asks (a to-do pass, a list of entries) and dropped
+   when it ends (a microtask), so a line changed in place is read by the next one; inside it, a save or another challan
+   drops it too. */
+var _prodChLines = null;
+function prodChallanLines() {
+  var im = S.incomingMaterial || [], w = typeof _bookWrites === 'number' ? _bookWrites : 0;
+  var c = _prodChLines;
+  if (c && c.s === S && c.w === w && c.im === im && c.n === im.length && c.ni === (S.invoices || []).length) return c.by;
+  var invDate = {}, by = {};
+  (S.invoices || []).forEach(function(x) { if (x && x.id != null) invDate[x.id] = x.date; });
+  im.forEach(function(m) {
+    var list = by[String(m.clientId)] || (by[String(m.clientId)] = []);
+    (m.items || []).forEach(function(it) {
+      var inv = '';
+      (it.invoiceIds || []).forEach(function(id) { var d = invDate[id]; if (d && d > inv) inv = d; });
+      list.push({ m: m, it: it, date: m.challanDate || '', open: imLineOpen(it).qty > 0, inv: inv });
     });
   });
+  var mine = _prodChLines = { s: S, w: w, im: im, n: im.length, ni: (S.invoices || []).length, by: by };
+  var drop = function() { if (_prodChLines === mine) _prodChLines = null; };
+  if (typeof queueMicrotask === 'function') queueMicrotask(drop); else Promise.resolve().then(drop);
+  return by;
+}
+function prodChLineKey(l) { if (l.key === undefined) l.key = prodChallanKey(l.m, l.it); return l.key; }
+function prodChLineFam(l) {
+  if (l.fam === undefined) l.fam = prodFamilyKey(l.m.clientId, l.it.partNumber || l.it.desc, prodGaugeOf(l.it.partNumber, l.it.desc));
+  return l.fam;
 }
 TODO_RULE_FNS.prodGaugeUnknown = function() {
   var by = {};

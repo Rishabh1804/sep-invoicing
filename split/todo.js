@@ -408,6 +408,13 @@ function todoConfApply(t) {
 /* `only` (optional): the rule ids to run, for a screen that shows a few of them — every rule reads the
    whole book, and the finance ones classify the statement and run the forecast. */
 function todoAppAll(only, ran) {
+  // The whole list, asked with nothing else, is shared by the callers of one piece of work (todoMemoFresh): a screen's
+  // draw and its red counts each asked for it, the app's start seven times, and every move between screens ran it twice
+  // (0.7 s a run on the owner's book of 8 Dec 2026, on a desktop; several times that on his phone).
+  if (!only && !ran) {
+    var memo = todoMemoFresh();
+    if (memo) return memo.slice();
+  }
   var cfg = todoCfg(), out = [], outer = _todoPass;
   if (!outer) _todoPass = {};
   try {
@@ -418,7 +425,26 @@ function todoAppAll(only, ran) {
     });
   } finally { if (!outer) _todoPass = null; }
   out.forEach(function(t) { t.worth = todoWorth(t); });
-  return out.sort(todoAppCmp);
+  out.sort(todoAppCmp);
+  if (!only && !ran) {
+    var mine = _todoMemo = { at: todoMemoStamp(), list: out };
+    var drop = function() { if (_todoMemo === mine) _todoMemo = null; };
+    if (typeof queueMicrotask === 'function') queueMicrotask(drop); else Promise.resolve().then(drop);
+  }
+  return out.slice();
+}
+/* The list's memo lasts the piece of work it was made in: it is dropped as soon as that work ends (a microtask), so the
+   next tap, timer or screen works the list out again. Rules read more than the book (the clock, the device, the print
+   station, the feeds): a memo kept across saves had drawn them stale (P297's first build). Inside one piece of work a save
+   (the book's writes) or a change of the production record still drops it. Tasks are shared between the callers it
+   serves: none of them changes one. */
+var _todoMemo = null;
+function todoMemoStamp() {
+  return { s: S, w: typeof _bookWrites === 'number' ? _bookWrites : 0, v: typeof _prodVer === 'number' ? _prodVer : null };
+}
+function todoMemoFresh() {
+  var m = _todoMemo, a = todoMemoStamp();
+  return m && m.at.s === a.s && m.at.w === a.w && m.at.v === a.v ? m.list : null;
 }
 /* What several rules read alike, worked out once in one pass over the rules (the power analysis two rules read). Outside a
    pass it is worked out each time: a rule run on its own reads the book as it is. */

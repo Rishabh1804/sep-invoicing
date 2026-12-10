@@ -3,8 +3,8 @@ subject: "Home arranged, quick actions, To-do"
 domain: insight
 modules: [split/todo.js]
 specs: []
-tests: [P42, P69, P121, P274]
-updated: 2026-12-01 (a figure that is a sentence wraps under its label: P274); 2026-11-11 (moved verbatim from CLAUDE.md)
+tests: [P42, P69, P121, P274, P297]
+updated: 2026-12-09 (the list shared by one piece of work: P297); 2026-12-01 (a figure that is a sentence wraps under its label: P274); 2026-11-11 (moved verbatim from CLAUDE.md)
 ---
 
 ### Home, arranged by the owner
@@ -75,3 +75,21 @@ Edge registered the widget from the manifest (it reads `widgets` at install, so 
 before the widget existed needs reinstalling), and whether it is pinned. The page asks the worker
 (`sep-widget-status`), because only the worker has the widgets API. The check names the **first**
 failing step and what to do, and re-renders the widget if it is already pinned.
+
+## The list is shared by one piece of work (P297, 9 Dec 2026)
+
+The owner, 9 Dec 2026: *"it takes a while to load and the change between the tabs slow + home page takes a while to load."*
+Measured on his book of 8 Dec on a desktop: the start took 6.3 s, Home's first draw 1.5 s, Reports 1.5 s, Clients and Stock
+0.7 s each. The whole To-do list (`todoAppAll()`) was worked out seven times as the app started and again for each screen
+that draws red counts (`wsRedCounts`, `tdyTasks`), 0.7 s a run, half of it the rule *pickled with no open challan*
+(`docs/atlas/floor/production.md`).
+- `todoAppAll()` asked with no arguments is shared by the callers of one piece of work (a screen's draw and its counts) and
+  dropped when that work ends (a microtask), or sooner on a save. A screen that asks for a few rules (`only`) runs them.
+- **Not kept longer, and why**: the first build kept the list until the next save. Rules read more than the book (the
+  clock, the device, the print station, the feeds), and 25 specs over those caught it drawn stale. A rule's input that is
+  not the book's is read by the next piece of work.
+- After it: start 2.25 s, Home 0.48 s, Clients 0.34 s, Stock 0.39 s, Reports 0.53 s (same machine, same book). What is
+  left of a run (about 0.3 s) is the rules plated not invoiced, below the usual price, power and cost; the next step if
+  the phone is still slow.
+- P297 holds it: Home's draw works the list out once; a rule swapped is read at the next ask; a challan changed in place
+  and saved is read at once.

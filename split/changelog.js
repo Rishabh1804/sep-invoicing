@@ -67,6 +67,7 @@ var CHG_TRACK = [
   { path: 'peopleCheckins', kind: 'arr', noun: 'check-in', omit: ['score', 'note'], label: function(r) { return chgJoin(chgStaffName(r.staffId), r.on ? chgDay(r.on) : ''); } },
   { path: 'staffPayments', kind: 'arr', noun: 'payment', label: function(r) { return chgJoin(chgStaffName(r.staffId), r.kind, chgMoney(r.amount), r.date ? chgDay(r.date) : ''); } },
   { path: 'cashOut', kind: 'arr', noun: 'cash paid out', label: function(r) { return chgJoin(r.what, chgMoney(r.amount), r.date ? chgDay(r.date) : ''); } },
+  { path: 'payOwed', kind: 'arr', noun: 'amount owed', label: function(r) { return chgJoin(chgStaffName(r.staffId), chgMoney(r.amount), r.forMonth ? 'from ' + r.forMonth : '', r.reason); } },
   { path: 'payCarryClears', kind: 'arr', noun: 'cleared balance', label: function(r) { return chgJoin(chgStaffName(r.staffId), r.through ? 'to ' + chgDay(r.through) : '', r.reason); } },
   { path: 'costBills', kind: 'arr', noun: 'bill',
     label: function(r) { return chgJoin((typeof COST_BILL_KINDS !== 'undefined' && COST_BILL_KINDS[r.kind]) || r.kind, r.month, chgMoney(r.amount)); } },

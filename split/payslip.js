@@ -161,7 +161,12 @@ function psSlipHtml(r) {
       return '<tr><td>' + escHtml(l.what) + '</td><td class="inv-ps-n">' + escHtml(formatNum(l.qty, l.qty % 1 ? 1 : 0)) + ' ' + l.unit + '</td>' +
         '<td class="inv-ps-n">' + (l.rate ? m(l.rate) : '') + '</td><td class="inv-ps-n">' + (l.amt == null ? '' : m(l.amt)) + '</td></tr>';
     }).join('') +
-    '<tr class="inv-ps-strong"><td colspan="3">Earned</td><td class="inv-ps-n" data-ps-gross>' + m(gross) + '</td></tr>';
+    '<tr class="inv-ps-strong"><td colspan="3">Earned</td><td class="inv-ps-n" data-ps-gross>' + m(gross) + '</td></tr>' +
+    // An amount owed put to the period (payowed.js), what it is for and why, so earned and owed less paid, plus what carries, is due.
+    (r.owedList || []).map(function(o) {
+      return '<tr data-ps-owed><td colspan="3">' + escHtml(payOwedLabel(o)) + (o.reason ? '<div class="inv-ps-sub">' + escHtml(o.reason) + '</div>' : '') +
+        '</td><td class="inv-ps-n">+' + m(Number(o.amount) || 0) + '</td></tr>';
+    }).join('');
   // A month on record as paid with no payment for it known is settled by its payroll: one line, as Pay reads it (payDue), so the
   // slip foots. Otherwise each payment for the period, by bank (said only to a role that sees money: paySeesBank) or typed on Pay;
   // a leg the statement's name only reads as this hand says its payee is still to confirm, never printed as a fact.
@@ -210,7 +215,7 @@ function psRows() {
   return payDue(month ? psMonthWeek(month) : (_attWeekStart || attWeekStartOf(localDateStr()))).rows.filter(function(r) {
     if (month && r.weekly) return false;
     var e = r.earned || {};
-    return r.asPaid || e.total || e.days || e.hours || r.paid || r.carried || r.due;
+    return r.asPaid || e.total || e.days || e.hours || r.paid || r.carried || r.owed || r.due;
   });
 }
 /* The months the picker offers: this month and the eleven before. */

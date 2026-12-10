@@ -2073,6 +2073,7 @@ function _attPayRefs(staffId) {
   var k = String(staffId), n = 0, bank = S.bank || {};
   (S.staffPayments || []).forEach(function(p) { if (String(p.staffId) === k) n++; });
   (S.payCarryClears || []).forEach(function(c) { if (String(c.staffId) === k) n++; });
+  (S.payOwed || []).forEach(function(o) { if (String(o.staffId) === k) n++; });
   Object.keys(bank.parties || {}).forEach(function(q) { var r = bank.parties[q]; if (r && r.staffId != null && String(r.staffId) === k) n++; });
   (bank.rows || []).forEach(function(r) { if (r.set && r.set.staffId != null && String(r.set.staffId) === k) n++; });
   return n;
@@ -2707,6 +2708,7 @@ function mergeWorkers(fromId, intoId) {
   // A balance cleared with a reason is the worker's too: left on the merged-away id, the survivor carried it again.
   var clears = 0;
   (S.payCarryClears || []).forEach(function(c) { if (same(c.staffId)) { c.staffId = intoId; clears++; } });
+  (S.payOwed || []).forEach(function(o) { if (same(o.staffId)) o.staffId = intoId; });
 
   // The row going away was a spelling of this person; the roll may still use it.
   [from.name].concat(from.relayNames || []).forEach(function(n) {

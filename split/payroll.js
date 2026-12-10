@@ -149,11 +149,13 @@ function payPeriodRow(w, from, to, lr) {
   // the marks and the slips): what it earned is not known, so neither is a difference. Settled, never the whole salary carried as
   // paid over.
   var unknown = !weekly && !slip && !e && pays.length > 0 && to < localDateStr() && pays.every(function(p) { return p.how === 'bank' && !p.typed; });
+  // An amount owed to the hand put to this period (payowed.js): added to what is due whether the month was settled by its slip or not.
+  var owedList = typeof payOwedFor === 'function' ? payOwedFor(w, from, to) : [], owed = typeof payOwedSum === 'function' ? payOwedSum(owedList) : 0;
   var out = { from: from, to: to, lr: lr, e: e, earned: earned, pays: pays, paid: paid, slip: slip, guess: guess || '', offSlip: offSlip, unknown: unknown,
-    source: slip ? 'slip' : e && (e.days || e.hours || e.total) ? 'marks' : 'none' };
+    owed: owed, owedList: owedList, source: slip ? 'slip' : e && (e.days || e.hours || e.total) ? 'marks' : 'none' };
   // A slip row only guessed to be this hand keeps its money under its own name (labourForRange): settled by the slip.
   out.settled = (slip && (!pays.length || !!guess)) || offSlip || unknown;
-  out.diff = out.settled ? 0 : gstRound(earned - paid);
+  out.diff = out.settled ? owed : gstRound(earned + owed - paid);
   // The paise dropped are kept (`rounded`), so what Pay and the slip show still foots.
   if (pays.length && Math.abs(out.diff) < 1) { out.rounded = out.diff; out.diff = 0; }
   return out;
@@ -424,7 +426,7 @@ function payDue(weekStart) {
     var weekly = payIsWeekly(w), from = weekly ? weekStart : mFrom, to = weekly ? sat : mTo;
     var e = (weekly ? wk : mo).byWorker[w.id];
     if ((e && (e.total || e.days || e.hours || e.hourless)) || staffPayments().some(function(p) { return !p.voidedAt && String(p.staffId) === String(w.id) && p.date >= from && p.date <= to; })
-      || payPaidFor(w, from, to) || Math.abs(payCarried(w, from, poolLab).amount) >= 1) pool.push(w);
+      || payPaidFor(w, from, to) || (typeof payOwedFor === 'function' && payOwedFor(w, from, to).length) || Math.abs(payCarried(w, from, poolLab).amount) >= 1) pool.push(w);
   });
   var lab = payLabMemo();
   var rows = pool.map(function(w) {
@@ -435,11 +437,12 @@ function payDue(weekStart) {
     // The period as Pay reads it (payPeriodRow): a closed month on the payroll as paid is earned as its slip says, and settled by
     // it while no payment for it is known; a payment known for it is set against the slip.
     var row = payPeriodRow(w, from, to, weekly ? wk : mo);
-    if (row.slip && row.settled) return { w: w, weekly: weekly, earned: e, paid: e.total, due: c, carried: c, carry: carry, from: from, to: to, asPaid: true, asPaidAs: row.guess, pays: row.pays };
+    if (row.slip && row.settled) return { w: w, weekly: weekly, earned: e, paid: e.total, due: gstRound(c + row.owed), carried: c, carry: carry, from: from, to: to, asPaid: true, asPaidAs: row.guess, pays: row.pays,
+      owed: row.owed, owedList: row.owedList };
     // What settled the period other than a payment (off the slip, no earnings recorded, the paise dropped) travels with the row, so
     // the row and the slip say it and foot: earned less paid, less what settled it, plus what is carried, is due.
     return { w: w, weekly: weekly, earned: e, paid: row.paid, due: gstRound(row.diff + c), carried: c, carry: carry, from: from, to: to, asPaid: row.slip, asPaidAs: row.guess, compared: row.slip, pays: row.pays,
-      offSlip: row.offSlip, unknown: row.unknown, rounded: row.rounded || 0,
+      offSlip: row.offSlip, unknown: row.unknown, rounded: row.rounded || 0, owed: row.owed, owedList: row.owedList,
       crossed: row.slip || !weekly ? payCrossedWith(w, from, to, weekly ? wk : mo) : null };
   });
   return { rows: rows, extra: wk.extra, extraHours: wk.extraHours, weekStart: weekStart, sat: sat, mFrom: mFrom, mTo: mTo };
@@ -461,7 +464,7 @@ function _attPayView() {
     (phone ? '' : '<button class="inv-btn inv-btn-ghost inv-btn-sm" data-action="invAttThisWeek"' + (thisWeek ? ' disabled' : '') + '>This week</button>') +
     // The slips are printed from the due rows (payslip.js).
     '<button class="inv-btn inv-btn-secondary" data-action="invPsOpen">Pay slips</button>' +
-    uiToolbarMoreHtml([phone && !thisWeek ? { label: 'Go to this week', action: 'invAttThisWeek' } : null, { label: 'Import the payroll as paid', action: 'invPayrollImport' }], { icon: phone }) +
+    uiToolbarMoreHtml([phone && !thisWeek ? { label: 'Go to this week', action: 'invAttThisWeek' } : null, { label: 'Record an amount owed', action: 'invPayOwedOpen' }, { label: 'Import the payroll as paid', action: 'invPayrollImport' }], { icon: phone }) +
     '<input type="file" accept=".json,application/json" id="payrollFileInput" class="inv-hidden"></div>';
   html += _payStepsHtml(ws, f, gaps, due);
   html += payLabourPanelsHtml();
@@ -623,6 +626,7 @@ function _payDueCard(ws, d) {
   h += _payCarriedHtml(d);
   h += _payFormHtml(d);
   h += _payListHtml(d);
+  if (typeof payOwedListHtml === 'function') h += payOwedListHtml(d);
   return h + '</div>';
 }
 /* One hand's due (§3c): what is owed as the row's figure, earned and paid its two facts; opened, the wage arithmetic a fact a row (the
@@ -631,7 +635,9 @@ function _payDueCard(ws, d) {
 function _payDueRowHtml(r) {
   var e = r.earned, w = r.w, id = String(w.id), money = function(n) { return formatCurrency(n); };
   var facts = [];
-  if (r.asPaid && !r.compared) facts.push({ label: 'As paid, from the slip', value: money(r.paid), sub: r.asPaidAs ? 'its row “' + r.asPaidAs + '”, only read as this hand' : 'no payment for it on record' });
+  // An amount owed put to the period (payowed.js): what it is for, and why.
+  var owedFacts = (r.owedList || []).map(function(o) { return { label: payOwedLabel(o), value: '+ ' + money(Number(o.amount) || 0), sub: o.reason || '' }; });
+  if (r.asPaid && !r.compared) { facts.push({ label: 'As paid, from the slip', value: money(r.paid), sub: r.asPaidAs ? 'its row “' + r.asPaidAs + '”, only read as this hand' : 'no payment for it on record' }); facts = facts.concat(owedFacts); }
   else {
     if (r.compared) facts.push({ label: 'Earned, as the slip says', value: money(e.total), sub: 'the month’s payroll as paid' });
     else {
@@ -642,6 +648,7 @@ function _payDueRowHtml(r) {
       if (e.hourless) facts.push({ label: todoPlural(e.hourless, 'day') + ' present with no hours', value: money(0), sub: 'priced at nothing' });
       facts.push({ label: 'Earned', value: money(e.total) });
     }
+    facts = facts.concat(owedFacts);
     // Each payment for the period, the bank's and the typed (payPaymentsFor), so what was paid is seen, not only its sum.
     (r.pays || []).forEach(function(p) { facts.push(payPaymentFact(w, p)); });
     if (r.crossed) facts.push({ label: paySeesBank() ? 'The bank legs crossed' : 'Crossed with another hand', value: null, src: ['warning', 'check'], sub: w.name + ' was paid what ' + r.crossed.name + ' earned' });
@@ -654,7 +661,7 @@ function _payDueRowHtml(r) {
     sub: (r.carry.parts || []).slice(-2).map(function(pt) { return payPartWords(w, pt); }).join('; ') });
   facts.push({ label: r.due < 0 ? 'Advance to work off' : 'Due', value: money(r.due) });
   var meta = r.asPaid && !r.compared ? 'as paid, from the slip' : r.unknown ? 'no earnings recorded · paid ' + money(r.paid)
-    : 'earned ' + money(e.total) + (r.offSlip && e.total ? ' · not on the slip' : r.paid ? ' · paid ' + money(r.paid) : '');
+    : 'earned ' + money(e.total) + (r.owed ? ' · owed ' + money(r.owed) : '') + (r.offSlip && e.total ? ' · not on the slip' : r.paid ? ' · paid ' + money(r.paid) : '');
   var key = 'pay-due-' + id;
   return '<details class="inv-row-fold" data-fold="' + escHtml(key) + '" data-pay-row="' + escHtml(id) + '"' + (uiFoldOpen(key, false) ? ' open' : '') + '>' +
     '<summary class="inv-row inv-row-2"><span class="inv-row-main"><span class="inv-row-title">' + escHtml(w.name) +
@@ -1296,6 +1303,7 @@ function payAction(action, btn) {
     case 'invPayCarryFromSave': payCarryFromSave(false); return true;
     case 'invPayCarryFromOff': payCarryFromSave(true); return true;
   }
+  if (typeof payOwedAction === 'function' && payOwedAction(action, btn)) return true;
   return typeof cashAction === 'function' && cashAction(action, btn);
 }
 
